@@ -482,6 +482,11 @@ rp_trait_rnd(
                 out_r, out_t,
                 rng, rnidx, rnodes, params);
         break;
+    case PT_UID_GAUSS_RING:
+        rp_trait_sample_polar_coords_ring(
+                out_r, out_t, rng, rnidx, rnodes,
+                [&](T r) { return std::abs(p_trait_gauss_ring(r, params)); });
+        break;
     case PT_UID_MIXTURE_EXP:
         rp_trait_mixture_rnd<Exponential<T>>(
                 out_s, out_r, out_t,

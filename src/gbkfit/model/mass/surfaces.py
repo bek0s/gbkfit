@@ -22,6 +22,7 @@ from astropy.stats import gaussian_fwhm_to_sigma
 from gbkfit.config import (
     InputError, TypedParser, TypedSerializable, check_options)
 from gbkfit.constants import G
+from gbkfit.math.curves import gauss_ring_integral
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import (
@@ -477,8 +478,8 @@ class SurfaceGaussRing(DiskSurface):
     ) -> np.ndarray:
         peak, sigma = params['r_peak'], self._sigma(params)
         R = np.maximum(np.asarray(R, dtype=float), 0)
-        return 10 ** params['log_m'] * _gauss_ring_integral(R, peak, sigma) \
-            / _gauss_ring_integral(np.inf, peak, sigma)
+        return 10 ** params['log_m'] * gauss_ring_integral(R, peak, sigma) \
+            / gauss_ring_integral(np.inf, peak, sigma)
 
     def vcirc2(
             self,
@@ -525,25 +526,8 @@ class SurfaceGaussRing(DiskSurface):
 
     def _peak_density(self, params: ParamValues) -> float:
         """Return its peak surface density S_0 (Msun/kpc^2)."""
-        return 10 ** params['log_m'] / (2 * np.pi * _gauss_ring_integral(
+        return 10 ** params['log_m'] / (2 * np.pi * gauss_ring_integral(
             np.inf, params['r_peak'], self._sigma(params)))
-
-
-def _gauss_ring_integral(
-        R: float | np.ndarray, peak: float, sigma: float
-) -> np.ndarray:
-    """
-    Return int_0^R exp(-(R' - peak)^2 / (2 sigma^2)) R' dR', in closed
-    form:
-
-        sigma^2 (exp(-peak^2 / (2 sigma^2)) - exp(-(R - peak)^2
-        / (2 sigma^2))) + peak sigma (pi / 2)^(1/2) (erf((R - peak)
-        / (sigma 2^(1/2))) + erf(peak / (sigma 2^(1/2)))).
-    """
-    t = np.sqrt(2) * sigma
-    return sigma ** 2 * (np.exp(-(peak / t) ** 2) - np.exp(
-        -((R - peak) / t) ** 2)) + peak * sigma * np.sqrt(np.pi / 2) * (
-            scipy.special.erf((R - peak) / t) + scipy.special.erf(peak / t))
 
 
 class SurfaceNodewise(DiskSurface):

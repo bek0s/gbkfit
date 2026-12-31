@@ -11,8 +11,8 @@ from pydantic import PositiveInt
 from gbkfit.config import check_options
 from .base import DPTrait
 from .shapes import (
-    BrokenExponentialShape, CoreSersicShape,
-    ExponentialShape, GaussShape, GGaussShape, LorentzShape,
+    BrokenExponentialShape, CoreSersicShape, ExponentialShape,
+    GaussRingShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
     NWUniformShape, Sech2Shape, UniformShape)
@@ -28,6 +28,7 @@ __all__ = [
     'DPTraitExponential',
     'DPTraitGGauss',
     'DPTraitGauss',
+    'DPTraitGaussRing',
     'DPTraitLorentz',
     'DPTraitMixtureExponential',
     'DPTraitMixtureGGauss',
@@ -302,6 +303,35 @@ class DPTraitCoreSersic(CoreSersicShape, DPTrait):
             name: str | None = None
     ):
         check_options(DPTraitCoreSersic.__init__, locals())
+        super().__init__(DispersionDirection(direction), name=name)
+
+
+class DPTraitGaussRing(GaussRingShape, DPTrait):
+    """
+    A Gaussian ring of velocity dispersion: a exp(-(r - r0)^2 /
+    (2 s^2)). Its parameters: a, the dispersion (km/s) at its peak, r,
+    the radius r0 of the peak, and s, the width of the ring.
+
+    Parameters
+    ----------
+    direction : str, optional
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+
+    Raises
+    ------
+    ValueError
+        If an option is not valid.
+    """
+
+    def __init__(
+            self,
+            direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
+            name: str | None = None
+    ):
+        check_options(DPTraitGaussRing.__init__, locals())
         super().__init__(DispersionDirection(direction), name=name)
 
 

@@ -48,6 +48,14 @@ p_trait_curve_log_slope(T r, const T* params)
     return Curve(params + 1).log_slope(r);
 }
 
+// A Gaussian ring at the radius r: its amplitude, its radius and its width
+template<typename T> constexpr T
+p_trait_gauss_ring(T r, const T* params)
+{
+    const T x = (r - params[1]) / params[2];
+    return params[0] * std::exp(-x * x / 2);
+}
+
 // The sum of blobs, each the profile of a distribution over the elliptical
 // distance from its centre
 template<typename Distribution, typename T> constexpr void
@@ -163,6 +171,9 @@ p_trait_shape(
         break;
     case PT_UID_CORE_SERSIC:
         out = p_trait_curve<CoreSersic<T>>(r, params);
+        break;
+    case PT_UID_GAUSS_RING:
+        out = p_trait_gauss_ring(r, params);
         break;
     case PT_UID_MIXTURE_EXP:
         p_trait_mixture<Exponential<T>>(
@@ -298,7 +309,7 @@ rp_trait_map(T& out, T x, T y, const T* consts, const T* params)
 constexpr bool
 rp_trait_falls_by_formula(int uid)
 {
-    return uid >= PT_UID_EXP && uid <= PT_UID_CORE_SERSIC;
+    return uid >= PT_UID_EXP && uid <= PT_UID_GAUSS_RING;
 }
 
 // Whether a density polar trait has a tail
@@ -346,6 +357,8 @@ rp_trait_log_slope(
         return p_trait_curve_log_slope<BrokenExponential<T>>(rl, params);
     case PT_UID_CORE_SERSIC:
         return p_trait_curve_log_slope<CoreSersic<T>>(rl, params);
+    case PT_UID_GAUSS_RING:
+        return -(rl - params[1]) / (params[2] * params[2]);
     case PT_UID_NW_UNIFORM:
     case PT_UID_NW_HARMONIC:
     case PT_UID_NW_DISTORTION:

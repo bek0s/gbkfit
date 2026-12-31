@@ -18,13 +18,15 @@ PROFILES = dict(
     lorentz=lambda r: 2 / (1 + (r / 3) ** 2),
     moffat=lambda r: 2 / (1 + (r / 3) ** 2) ** 1.5,
     sech2=lambda r: 2 / np.cosh(r / 3) ** 2,
+    gauss_ring=lambda r: 2 * np.exp(-0.5 * ((r - 5) / 3) ** 2),
     broken_exponential=lambda r: 2 * np.exp(
         BrokenExponential(6, 2, 4, 0.5).log_value(r)),
     core_sersic=lambda r: 2 * np.exp(
         CoreSersic(9, 4, 4, 0, 1.5).log_value(r)))
 
 VALUES = dict(
-    a=2.0, s=3.0, b=1.5, s1=6.0, s2=2.0, rb=4.0, w=0.5, re=9.0, n=4.0, g=0.0)
+    a=2.0, r=5.0, s=3.0, b=1.5, s1=6.0, s2=2.0, rb=4.0, w=0.5, re=9.0,
+    n=4.0, g=0.0)
 
 
 def face_on_disk(driver, evaluate_cases, key, trait):

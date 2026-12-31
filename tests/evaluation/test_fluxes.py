@@ -63,6 +63,8 @@ def light_of(galaxy, values, nz=None):
 
 @pytest.mark.parametrize('component, values, nz', [
     (DISK, DISK_VALUES, None),
+    (disk(dict(type='gauss_ring')),
+     VIEW | dict(rpt_a=2, rpt_r=3, rpt_s=0.6), None),
     (disk(dict(type='broken_exponential')),
      VIEW | prefixed('rpt', dict(a=2) | BROKEN), None),
     (disk(dict(type='core_sersic')),

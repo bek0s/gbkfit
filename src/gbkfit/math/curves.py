@@ -22,6 +22,7 @@ __all__ = [
     'CoreSersic',
     'Curve',
     'Sersic',
+    'gauss_ring_integral',
     'sersic_b'
 ]
 
@@ -49,6 +50,23 @@ def sersic_b(n: float) -> float:
     of its light is within Re, gamma(2n, b) = Gamma(2n) / 2, exactly.
     """
     return float(scipy.special.gammaincinv(2 * n, 0.5))
+
+
+def gauss_ring_integral(
+        R: float | np.ndarray, peak: float, sigma: float
+) -> np.ndarray:
+    """
+    Return int_0^R exp(-(R' - peak)^2 / (2 sigma^2)) R' dR', in closed
+    form:
+
+        sigma^2 (exp(-peak^2 / (2 sigma^2)) - exp(-(R - peak)^2
+        / (2 sigma^2))) + peak sigma (pi / 2)^(1/2) (erf((R - peak)
+        / (sigma 2^(1/2))) + erf(peak / (sigma 2^(1/2)))).
+    """
+    t = np.sqrt(2) * sigma
+    return sigma ** 2 * (np.exp(-(peak / t) ** 2) - np.exp(
+        -((R - peak) / t) ** 2)) + peak * sigma * np.sqrt(np.pi / 2) * (
+            scipy.special.erf((R - peak) / t) + scipy.special.erf(peak / t))
 
 
 def _softplus(x: np.ndarray) -> np.ndarray:

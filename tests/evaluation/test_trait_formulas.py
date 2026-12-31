@@ -122,6 +122,8 @@ DENSITY = {
     'moffat': (dict(a=2, s=5, b=2.5),
                lambda r: 2 * (1 + (r / 5) ** 2) ** -2.5),
     'sech2': (dict(a=2, s=5), lambda r: 2 / np.cosh(r / 5) ** 2),
+    'gauss_ring': (dict(a=2, r=12, s=4),
+                   lambda r: 2 * np.exp(-(r - 12) ** 2 / (2 * 4 ** 2))),
     'broken_exponential': (
         dict(a=2, s1=30, s2=15, rb=9, w=2),
         lambda r: 2 * np.exp(

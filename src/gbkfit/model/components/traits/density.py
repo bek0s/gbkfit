@@ -13,13 +13,14 @@ import scipy.special
 from annotated_types import Ge
 
 from gbkfit.config import check_options
+from gbkfit.math.curves import gauss_ring_integral
 from gbkfit.params.pdescs import ParamDesc
 from .base import RPTrait
 from .options import (
     SAMPLING_DEFAULT, Blobs, Harmonic, Sampling, SamplingChoice)
 from .shapes import (
-    BrokenExponentialShape, CoreSersicShape, CurveShape,
-    ExponentialShape, GaussShape, GGaussShape, LorentzShape,
+    BrokenExponentialShape, CoreSersicShape, CurveShape, ExponentialShape,
+    GaussRingShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
     NWUniformShape, Sech2Shape, UniformShape)
@@ -31,6 +32,7 @@ __all__ = [
     'RPTraitExponential',
     'RPTraitGGauss',
     'RPTraitGauss',
+    'RPTraitGaussRing',
     'RPTraitLorentz',
     'RPTraitMixtureExponential',
     'RPTraitMixtureGGauss',
@@ -119,6 +121,12 @@ def _cumulative_gauss(
 ) -> np.ndarray:
     x = r / s
     return 2 * np.pi * a * s * s * -np.expm1(-x * x / 2)
+
+
+def _cumulative_gauss_ring(
+        r: np.ndarray, a: np.ndarray, peak: np.ndarray, s: np.ndarray
+) -> np.ndarray:
+    return 2 * np.pi * a * gauss_ring_integral(r, peak, s)
 
 
 def _cumulative_ggauss(
@@ -595,6 +603,42 @@ class RPTraitCoreSersic(CoreSersicShape, _RPTraitCurve):
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
     """
+
+
+class RPTraitGaussRing(GaussRingShape, RPTrait):
+    """
+    A Gaussian ring of surface density: a exp(-(r - r0)^2 / (2 s^2)).
+    Its parameters: a, the density at its peak, r, the radius r0 of the
+    peak, and s, the dispersion of the Gaussian across the ring.
+
+    Parameters
+    ----------
+    name : str, optional
+        Its name, which prefixes its parameters (see Trait).
+    """
+
+    def has_analytical_integral(self) -> bool:
+        return False
+
+    def cloud_flux(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
+            edge: float
+    ) -> np.ndarray:
+        a, r, s = params['a'], params['r'], params['s']
+        rl = subrnodes[-1]
+        return _with_tail(
+            _ring_flux(_cumulative_gauss_ring, subrnodes, a, r, s), self,
+            params, subrnodes, edge,
+            a * np.exp(-(rl - r) ** 2 / (2 * s * s)))
+
+    def _falls_by_formula(self) -> bool:
+        return True
+
+    def _log_slope(
+            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
+    ) -> float:
+        s = params['s']
+        return float(-(subrnodes[-1] - params['r']) / (s * s))
 
 
 class _RPTraitMixture(RPTrait, abc.ABC):

@@ -45,6 +45,7 @@ __all__ = [
     'PT_UID_CORE_SERSIC',
     'PT_UID_EXP',
     'PT_UID_GAUSS',
+    'PT_UID_GAUSS_RING',
     'PT_UID_GGAUSS',
     'PT_UID_LORENTZ',
     'PT_UID_MIXTURE_EXP',
@@ -63,6 +64,7 @@ __all__ = [
     'ExponentialShape',
     'GGaussShape',
     'GaussFactor',
+    'GaussRingShape',
     'GaussShape',
     'LinearFactor',
     'LorentzShape',
@@ -93,6 +95,7 @@ PT_UID_MOFFAT = 6
 PT_UID_SECH2 = 7
 PT_UID_BROKEN_EXP = 8
 PT_UID_CORE_SERSIC = 9
+PT_UID_GAUSS_RING = 10
 PT_UID_MIXTURE_EXP = 51
 PT_UID_MIXTURE_GAUSS = 52
 PT_UID_MIXTURE_GGAUSS = 53
@@ -386,6 +389,36 @@ class CoreSersicShape(CurveShape):
 
     def curve(self, params: dict[str, np.ndarray]) -> Curve:
         return core_sersic(params)
+
+
+class GaussRingShape(_Shape):
+    """
+    The Gaussian ring: a exp(-(r - r0)^2 / (2 s^2)), of the radius r0
+    (the parameter r).
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'gauss_ring'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Gaussian ring'
+
+    @staticmethod
+    def uid() -> int:
+        return PT_UID_GAUSS_RING
+
+    def params_sm(self) -> dict[str, ParamDesc]:
+        return dict(
+            a=self.AMPLITUDE.level(),
+            r=ParamScalarDesc(
+                title='Radius', desc="the radius of the ring", min=0,
+                unit='arcsec', default=5),
+            s=ParamScalarDesc(
+                title='Width (sigma)',
+                desc="the standard deviation of the ring across it",
+                min=0, min_exclusive=True, unit='arcsec', default=1))
 
 
 class _Blobs(_Shape):
