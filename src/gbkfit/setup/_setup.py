@@ -554,7 +554,10 @@ class Setup:
         It warns of the problems of the values of the data
         (see Dataset.value_problems), and if no light of a model falls
         on its observation where the fit starts (see warn_no_light), or,
-        among the warnings of the result, at its best solution.
+        among the warnings of the result, at its best solution; there,
+        of the options that cut the light of the galaxies too
+        (see ObservationGroup.value_problems; those of the start are
+        warned of when the setup is loaded).
 
         Parameters
         ----------
@@ -589,12 +592,15 @@ class Setup:
         result = self._fitter.fit(
             self._objective, self._params, observers, control, log,
             self._pool)
+        best = result.best().values
         messages = unlit(
             self.group(), self._likelihoods.datasets(),
-            self._objective.model_h(result.best().values))
+            self._objective.model_h(best))
         return dataclasses.replace(result, warnings=(
             *(FitWarning('no_light', message) for message in messages),
-            *result.warnings))
+            *result.warnings,
+            *(FitWarning('light_cut', str(problem))
+              for problem in self.group().value_problems(best))))
 
     def _check_start(self) -> None:
         """

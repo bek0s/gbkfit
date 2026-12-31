@@ -24,8 +24,9 @@ from gbkfit.driver import Driver
 from gbkfit.grid import GridData, SkyProjection, SpectraData
 from gbkfit.io import Beam
 from gbkfit.lensing import MultiPlane
-from gbkfit.model import DataUnit, DepthUnit, Galaxy, Reference
-from gbkfit.params import ParamDesc
+from gbkfit.model import (
+    DataUnit, DepthUnit, ExtentCut, Galaxy, Reference)
+from gbkfit.params import ParamDesc, ParamValues
 from .noise import Noise
 from .plan import FluxScale, Linearity, ObservationPlan
 
@@ -671,6 +672,18 @@ class Observation(TypedSerializable, abc.ABC):
         component of the galaxies it sees, by the indices of the galaxy
         among them and of the component (None for light without a name);
         none here: it is not of the light on the sky.
+        """
+        return {}
+
+    def extent_cuts(
+            self, seen: SeenGalaxies, params: ParamValues
+    ) -> dict[tuple[int, int], ExtentCut]:
+        """
+        Return what the largest radii of the components of the galaxies
+        it sees cut of their light in its model, at the values of the
+        parameters of the group (see Scene.extent_cuts), by the indices
+        of the galaxy among them and of the component; none here: it is
+        not of the light on the sky.
         """
         return {}
 

@@ -30,7 +30,7 @@ from ._transfer import (
     LineResolution, MAX_SUBCHANNELS, TransferMember, TransferPlan,
     check_emitters, warn_resolution)
 from .components import DataUnit
-from .components.base import Bounded, FrameParams
+from .components.base import Bounded, ExtentCut, FrameParams
 from .components.plan import (
     PIXEL_CENTRES, DepthAxis, PixelPoint, SceneTarget, pixel_points)
 from .components.stage import ComponentState
@@ -373,6 +373,32 @@ class Scene:
             max((component.bounding_radius() for component in components
                  if isinstance(component, Bounded)), default=0.0)
             for components in self._drawn())
+
+    def extent_cuts(
+            self, params: ParamValues
+    ) -> dict[tuple[int, int], ExtentCut]:
+        """
+        Return what the spheres of the components that it draws
+        (see _drawn) cut of their light at the values of the parameters
+        of its group (see Bounded.extent_cut), of those that cut it, by
+        the indices of the galaxy and of the component: none on the
+        plane of the sky, which takes all their light.
+        """
+        cuts = {}
+        if self.evaluation() is SceneEvaluation.PLANE:
+            return cuts
+        for g, (galaxy, emitters) in enumerate(
+                zip(self._galaxies, self._emitters)):
+            for i in sorted(set(emitters) | set(galaxy.absorbers())):
+                component = self.component(g, i)
+                if not isinstance(component, Bounded):
+                    continue
+                cut = component.extent_cut({
+                    param: params[name]
+                    for param, name in self.component_names(g, i).items()})
+                if cut is not None:
+                    cuts[g, i] = cut
+        return cuts
 
     def check_psf(self, psf: PSF | None) -> None:
         """

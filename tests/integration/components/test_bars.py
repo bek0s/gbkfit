@@ -666,7 +666,7 @@ def test_a_thin_bar_ends_at_its_rmax_on_a_depth_axis(
         force_evaluation(evaluation)
         (data,), _ = evaluate_cases([image(driver, bar)], values)
         light[evaluation] = data['brightness'].data.sum()
-    _, share = component_parser.load(bar).extent_cut(values)
+    share = component_parser.load(bar).extent_cut(values).share
     assert share > 0.02
     assert light['depth'] / light['plane'] == pytest.approx(
         1 - share, abs=2e-3)
@@ -678,4 +678,4 @@ def test_a_thin_bar_is_a_layer():
     values = GEOMETRY | without(OVAL, 'q') | dict(azim=AZIM)
     assert bar.is_thin() and not bar.needs_depth(spectral=True)
     assert bar.light_depth(values) is None
-    assert bar.extent_cut(values) == ('rmax', pytest.approx(0, abs=1e-3))
+    assert bar.extent_cut(values) is None

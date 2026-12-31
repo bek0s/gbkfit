@@ -102,4 +102,5 @@ const WARNED: Partial<Record<string, string>> = {
   unconstrained: 'not constrained',
   limits: 'at a limit',
   small_errors: 'errors too small',
+  light_cut: 'light cut off',
 };

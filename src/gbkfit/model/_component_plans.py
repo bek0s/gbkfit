@@ -29,11 +29,6 @@ if TYPE_CHECKING:
 
 _log = logging.getLogger(__name__)
 
-# The share of the light of a component beyond its extent above which a
-# warning says that the extent shapes it
-# (see ComponentPlans.warn_light)
-_MAX_CUT = 0.01
-
 # The voxels whose light the resolution of the light checks: those with
 # at least this share of the light of the brightest voxel of their
 # component (see ComponentPlans.light_resolution)
@@ -323,12 +318,11 @@ class ComponentPlans:
             component = components[i]
             label = components[i].label(i)
             if self._depth is not None and isinstance(component, Bounded):
-                extent = component.extent_cut(params[i])
-                if extent is not None and extent[1] > _MAX_CUT:
-                    option, cut = extent
+                cut = component.extent_cut(params[i])
+                if cut is not None:
                     _log.warning(
-                        f"{label}: its {option} cuts {cut:.1%} of its "
-                        f"light: {option} shapes it; raise it")
+                        f"{label}: its {cut.option} cuts {cut.share:.1%} of "
+                        f"its light: {cut.option} shapes it; raise it")
                 # (one that is turned is only looked at)
                 deep = component.light_depth(params[i]) \
                     if self._galaxy.turn() is None else None

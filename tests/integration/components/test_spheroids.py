@@ -349,7 +349,8 @@ def test_rmax_cuts_each_term_at_its_spheroidal_radius(
     force_evaluation('depth')
     data, _ = evaluate_cases([image(driver, spheroid)], properties)
     flux = data[0]['brightness'].data.sum() * STEP ** 2
-    _, cut = component_parser.load(dict(spheroid)).extent_cut(properties)
+    cut = component_parser.load(
+        dict(spheroid)).extent_cut(properties).share
     assert 0.1 < cut < 0.9
     assert flux == pytest.approx(2 * np.pi * 9 * (1 - cut), rel=1e-2)
 

@@ -319,10 +319,10 @@ class ThinBar(Bar, abc.ABC):
     def height(self, params: ParamValues) -> float:
         return 0.0
 
-    def extent_cut(self, params: ParamValues) -> tuple[str, float]:
+    def _share_beyond(self, params: ParamValues, rmax: float) -> float:
         # Of its light in its plane
-        return 'rmax', share_beyond(
-            self._profile, params, self._rmax / self.reach(params))
+        return share_beyond(
+            self._profile, params, rmax / self.reach(params))
 
     def _depth_at(self, params: ParamValues, r: float) -> None:
         return None

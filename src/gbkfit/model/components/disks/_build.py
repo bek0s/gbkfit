@@ -2,19 +2,20 @@
 Helpers of the disk components (ThinDisk and ThickDisk).
 """
 
+import functools
 import logging
 import typing
 from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 
 import numpy as np
-import scipy.optimize
 
 from gbkfit.config import InputError, warn
 from gbkfit.driver import Driver
 from gbkfit.params import ParamValues
 from gbkfit.utils import iterutils
 from .. import traits
+from .._cuts import MAX_CUT, advice, enough_extent
 from .._line_opacity import nodal_options
 from .._native import LightSetup, NativeComponentPlan
 from .._nodal import MAX_TRAITS, TraitTable, parse_component_rnode_args
@@ -33,13 +34,8 @@ from .smooth import SmoothDisk
 
 _log = logging.getLogger(__name__)
 
-# The share of the profile of a density height trait beyond its zmax
-# above which a warning says that zmax cuts the density, how many times
-# zmax is doubled to find one that holds it (see height_cuts), and the
-# azimuths where the displacements of vertical distortion traits are
+# The azimuths where the displacements of vertical distortion traits are
 # checked against their zmax (see DiskComponentPlan.warn_truncation)
-_MAX_CUT = 0.01
-_ZMAX_DOUBLINGS = 10
 _CUT_AZIMUTHS = 64
 
 # The thinnest layer, in steps of its table, that the equilibrium
@@ -325,12 +321,10 @@ class HeightCut(NamedTuple):
     enough: float | None
 
     def __str__(self) -> str:
-        advice = 'raise it' if self.enough is None \
-            else f'raise it to {self.enough:g} arcsec'
         where = '' if self.radius is None \
             else f' at the radius {self.radius:g}'
         return (f'the largest height cuts {self.share:.0%} of the density'
-                f'{where} · {advice}')
+                f'{where} · {advice(self.enough)}')
 
 
 def height_cuts(
@@ -338,7 +332,7 @@ def height_cuts(
 ) -> list[HeightCut]:
     """
     Return what the zmax of each density height trait of a disk cuts of
-    its profile (see RHTrait), of those that cut more than _MAX_CUT of
+    its profile (see RHTrait), of those that cut more than MAX_CUT of
     it at a subring, at the values of its parameters and those that its
     galaxy gives it.
     """
@@ -351,11 +345,13 @@ def height_cuts(
         shares = np.broadcast_to(
             _shares_beyond(trait, values, trait.zmax()), radii.shape)
         ring = int(np.argmax(shares))
-        if shares[ring] > _MAX_CUT:
+        if shares[ring] > MAX_CUT:
             cuts.append(HeightCut(
                 index, float(shares[ring]),
                 None if np.ptp(shares) == 0 else float(radii[ring]),
-                _enough_height(trait, values)))
+                enough_extent(
+                    functools.partial(_largest_share_beyond, trait, values),
+                    trait.zmax())))
     return cuts
 
 
@@ -370,26 +366,15 @@ def _shares_beyond(
     return np.asarray(1 - (trait.cdf(z, values) - trait.cdf(-z, values)))
 
 
-def _enough_height(
-        trait: traits.RHTrait, values: Mapping[str, np.ndarray]
-) -> float | None:
+def _largest_share_beyond(
+        trait: traits.RHTrait, values: Mapping[str, np.ndarray], z: float
+) -> float:
     """
-    Return the zmax (arcsec, of two digits, rounded up) that would cut
-    no more than _MAX_CUT of the profile of a density height trait at
-    any of the values of its parameters, whose zmax cuts more; None if
-    it is more than _ZMAX_DOUBLINGS doublings above it.
+    Return the largest share of the profile of a density height trait
+    beyond a height at any of the values of its parameters
+    (see _shares_beyond).
     """
-    def excess(z: float) -> float:
-        return float(_shares_beyond(trait, values, z).max()) - _MAX_CUT
-
-    zmax = trait.zmax()
-    for _ in range(_ZMAX_DOUBLINGS):
-        if excess(2 * zmax) <= 0:
-            height = scipy.optimize.brentq(excess, zmax, 2 * zmax)
-            digit = 10.0 ** (np.floor(np.log10(height)) - 1)
-            return float(np.ceil(height / digit) * digit)
-        zmax *= 2
-    return None
+    return float(_shares_beyond(trait, values, z).max())
 
 
 def _unresolved_layer(

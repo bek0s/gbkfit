@@ -965,15 +965,28 @@ class ObservationGroup:
     def value_problems(self, params: ParamValues) -> list[ConfigProblem]:
         """
         Return the problems of the options of the galaxies at the values
-        of the parameters (see Galaxy.value_problems), each at its path
-        in a configuration of the group.
+        of the parameters, each at its path in a configuration of the
+        group: those of the galaxies alone (see Galaxy.value_problems),
+        and the largest radii that cut the light that an observation
+        sees (see Observation.extent_cuts).
         """
-        return [
+        problems = [
             problem._replace(path=['galaxies', g, *problem.path])
             for g, (galaxy, names) in enumerate(zip(
                 self._galaxies, self._mappings))
             for problem in galaxy.value_problems({
                 own: params[name] for own, name in names.items()})]
+        # Each once, whatever the number of observations that see it
+        cuts = {
+            (member.seen[g], c): cut
+            for member in self._members
+            for (g, c), cut in member.observation.extent_cuts(
+                member.galaxies, params).items()}
+        return problems + [
+            ConfigProblem(
+                'warning', ['galaxies', g, 'components', c, cut.option],
+                str(cut))
+            for (g, c), cut in sorted(cuts.items())]
 
     def prefixes(self) -> tuple[str, ...]:
         """

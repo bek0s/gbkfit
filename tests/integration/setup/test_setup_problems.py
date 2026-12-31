@@ -12,6 +12,8 @@ from astropy.io import fits
 import gbkfit
 from gbkfit import setup
 from gbkfit.config import ConfigError, ConfigProblem, error_location
+from gbkfit.math.curves import Sersic
+from gbkfit.model.mass.spherical import curve_sphere
 from support.setups import (
     GALAXY, HOST, PARAMS, VERSION, describe_problems, image, imaged, load_plan,
     noisy_image, observation, two_galaxies)
@@ -91,6 +93,68 @@ def test_a_zmax_that_cuts_a_disk_is_warned_of_at_its_option(tmp_path):
         'galaxies', 0, 'components', 0, 'rhtraits', 0, 'zmax']
     assert problem.message == (
         'the largest height cuts 32% of the density · raise it to 11 arcsec')
+
+
+def bulge_and_disk(rmax, *thick):
+    """
+    A galaxy of a sphere of n = 1 and re = 2, which has 25% of its light
+    beyond 4 arcsec, and of a thick disk, if wanted, whose observations
+    have a depth axis; and the values of its parameters.
+    """
+    bulge = dict(
+        type='continuum_spheroid', name='bulge', rmax=rmax,
+        profile=dict(type='sersic'))
+    disk = GALAXY['components'][0] | dict(
+        type='continuum_thick_disk', name='disk',
+        rhtraits=dict(type='gauss', zmax=4))
+    properties = dict(
+        bulge_xpos=0, bulge_ypos=0, bulge_ie=1, bulge_re=2, bulge_n=1)
+    if thick:
+        properties |= {
+            f'disk_{name}': value
+            for name, value in (
+                PARAMS['properties'] | dict(rht_s=1)).items()}
+    return dict(components=[bulge, *([disk] if thick else [])]), properties
+
+
+def test_an_rmax_that_cuts_the_light_is_warned_of_at_its_option():
+    # Where it cuts: on a depth axis, not in the projection of an image.
+    # Once, of two observations
+    def problems(*options):
+        galaxy, properties = bulge_and_disk(*options)
+        return gbkfit.describe(dict(
+            version=VERSION, galaxies=[galaxy],
+            observations=[observation(name='a'), observation(name='b')],
+            params=dict(properties=properties))).problems
+    assert not problems(4)
+    assert not problems(12, 'thick')
+    assert problems(4, 'thick') == (ConfigProblem(
+        'warning', ['galaxies', 0, 'components', 0, 'rmax'],
+        'the largest radius cuts 25% of the light · raise it to 9.1 '
+        'arcsec'),)
+    # The least of two digits that cuts no more than 1%
+    sphere = curve_sphere(Sersic(1))
+    assert 1 - sphere.mass(9.1 / 2) < 0.01 < 1 - sphere.mass(9.0 / 2)
+
+
+@pytest.mark.parametrize('rmax, kinds', [(4, ['light_cut']), (12, [])])
+def test_a_fit_that_ended_with_its_light_cut_says_so(tmp_path, rmax, kinds):
+    # The start is warned of when the setup is loaded
+    galaxy, properties = bulge_and_disk(rmax, 'thick')
+    properties |= dict(
+        bulge_ie=dict(min=1, max=4, n=4), disk_rpt_s=2)
+    with gbkfit.load(dict(
+            version=VERSION, root=str(tmp_path), galaxies=[galaxy],
+            observations=[imaged()],
+            datasets=[noisy_image(tmp_path / 'image.fits')],
+            params=dict(properties=properties),
+            fitter=dict(type='grid', uncertainty=dict(covariance=False)))
+    ) as loaded:
+        result = loaded.fit()
+    assert [warning.kind for warning in result.warnings] == kinds
+    for warning in result.warnings:
+        assert warning.message.startswith(
+            'galaxies[0].components[0].rmax: the largest radius cuts 25%')
 
 
 def test_the_solves_are_checked_before_any_plan(tmp_path):

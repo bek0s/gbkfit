@@ -20,6 +20,7 @@ from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc, ParamValues
 from ..geometries import Turn
 from ..linearity import Additive, Orbits
+from ._cuts import advice
 from .plan import ComponentPlan, SceneTarget
 from .lines import ratio_param
 from .roles import Light, Opacity
@@ -37,7 +38,8 @@ if TYPE_CHECKING:
 __all__ = [
     'Bounded',
     'Component',
-    'ComponentPart'
+    'ComponentPart',
+    'ExtentCut'
 ]
 
 
@@ -539,6 +541,22 @@ class Followable(Protocol):
         """
 
 
+class ExtentCut(NamedTuple):
+    """
+    What the sphere of a component cuts of its light (see Bounded): the
+    option that sets the sphere (e.g. 'rmax'), the share of its light
+    outside it, and a radius that holds the light (arcsec; None if one
+    many times as large does not).
+    """
+    option: str
+    share: float
+    enough: float | None
+
+    def __str__(self) -> str:
+        return (f'the largest radius cuts {self.share:.0%} of the light · '
+                f'{advice(self.enough)}')
+
+
 @runtime_checkable
 class Bounded(Protocol):
     """
@@ -552,12 +570,11 @@ class Bounded(Protocol):
     def bounding_radius(self) -> float:
         """Return the radius of its sphere (arcsec)."""
 
-    def extent_cut(self, params: ParamValues) -> tuple[str, float] | None:
+    def extent_cut(self, params: ParamValues) -> ExtentCut | None:
         """
-        Return the option that sets its sphere (e.g. 'rmax'), if one
-        does, and the share of its light outside it that it cuts on a
-        grid with a depth axis, at the values of its parameters; None if
-        its sphere holds all its light.
+        Return what its sphere cuts of its light on a grid with a depth
+        axis, at the values of its parameters; None if it holds all but
+        1% of it.
         """
 
     def light_depth(self, params: ParamValues) -> float | None:

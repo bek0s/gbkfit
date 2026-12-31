@@ -26,9 +26,10 @@ from gbkfit.instrument import Instrument, instrument_parser
 from gbkfit.io import Beam
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import (
-    Additive, DataUnit, Orbits, Reference, Tracer, View,
+    Additive, DataUnit, ExtentCut, Orbits, Reference, Tracer, View,
     tracer_parser)
-from gbkfit.params import ParamDesc, ParamScalarDesc, ParamVectorDesc
+from gbkfit.params import (
+    ParamDesc, ParamScalarDesc, ParamValues, ParamVectorDesc)
 from ..noise import Noise, noise_parser
 from ..observation import (
     DataProperties, Observation, SeenGalaxies, SkyFrame, needed_without_data,
@@ -1006,6 +1007,15 @@ class ObservationSky(Observation, abc.ABC):
             for g, (galaxy, indices) in enumerate(
                 zip(seen.galaxies, emitters_seen(seen, view)))
             for c in indices}
+
+    def extent_cuts(
+            self, seen: SeenGalaxies, params: ParamValues
+    ) -> dict[tuple[int, int], ExtentCut]:
+        scenes = self._scenes(seen)
+        return {
+            (plane.galaxies[g], c): cut
+            for plane, scene in zip(scenes.planes, scenes.scenes)
+            for (g, c), cut in scene.extent_cuts(params).items()}
 
     def pixel_weights(self) -> Weights | None:
         """Return the weights of the pixels of its data, if any."""

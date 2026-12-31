@@ -5,6 +5,7 @@ if they do (see ComponentMotion): the base of spheroids and bars.
 """
 
 import abc
+import functools
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar, Protocol, TypeAlias
@@ -22,6 +23,7 @@ from ..geometries import Turn
 from ..linearity import Additive, Orbits
 from ..mass.base import (
     ComponentDensity, FollowedDensity, SpheroidDensity)
+from ._cuts import MAX_CUT, enough_extent
 from ._line_opacity import coefficient_amplitude, line_opacity_traits
 from ._motion import ComponentMotion, TraitsMotion
 from ._native import NativeComponentPlan, light_setup
@@ -30,7 +32,8 @@ from ._profiled_plan import ProfiledPlan
 from ._profiled_stage import ProfiledStage
 from ._units import density_unit, mass_per_unit
 from .base import (
-    Component, ComponentLinks, ComponentPart, FrameParams, dump_name)
+    Component, ComponentLinks, ComponentPart, ExtentCut, FrameParams,
+    dump_name)
 from .light_profiles import LightProfile, light_profile_parser
 from .nodes import Nodes
 from .plan import SceneTarget
@@ -318,14 +321,22 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
         """Return its rmax: the radius of its sphere (see Bounded)."""
         return self._rmax
 
-    def extent_cut(self, params: ParamValues) -> tuple[str, float]:
+    def extent_cut(self, params: ParamValues) -> ExtentCut | None:
         """
-        Return its rmax, which sets its sphere, and the share of its
-        light that it cuts at the values of its parameters
-        (see Bounded).
+        Return what its rmax, which sets its sphere, cuts of its light
+        at the values of its parameters (see Bounded).
         """
-        return 'rmax', self._profile.cut(
-            params, self.reach(params), self._rmax)
+        beyond = functools.partial(self._share_beyond, params)
+        share = beyond(self._rmax)
+        return ExtentCut('rmax', share, enough_extent(beyond, self._rmax)) \
+            if share > MAX_CUT else None
+
+    def _share_beyond(self, params: ParamValues, rmax: float) -> float:
+        """
+        Return the share of its light that a sphere of the radius rmax
+        cuts, at the values of its parameters.
+        """
+        return self._profile.cut(params, self.reach(params), rmax)
 
     def light_depth(self, params: ParamValues) -> float | None:
         """
