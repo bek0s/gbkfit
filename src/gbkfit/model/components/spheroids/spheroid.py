@@ -225,6 +225,13 @@ class Spheroid(ProfiledComponent[SpheroidShape], abc.ABC):
     def reach(self, params: ParamValues) -> float:
         return max(1.0, self.axis_ratio(params))
 
+    def _depth_at(self, params: ParamValues, r: float) -> float:
+        # On its major axis on the sky, whose points are in its midplane
+        R, z = np.array([r]), np.zeros(1)
+        return float(self._profile.projected_density(
+            params, self.axis_ratio(params), params.get('incl', 0.0),
+            R, z)[0] / self.light_density(params)(R, z)[0][0])
+
     def light_density(self, params: ParamValues) -> SpheroidLight:
         """
         Return its light at the values of its parameters, as its motion

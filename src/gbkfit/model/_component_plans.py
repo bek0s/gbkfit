@@ -31,7 +31,7 @@ _log = logging.getLogger(__name__)
 
 # The share of the light of a component beyond its extent above which a
 # warning says that the extent shapes it
-# (see ComponentPlans.warn_truncation)
+# (see ComponentPlans.warn_light)
 _MAX_CUT = 0.01
 
 # The voxels whose light the resolution of the light checks: those with
@@ -304,7 +304,7 @@ class ComponentPlans:
             if extras is not None:
                 extras.setdefault(i, {}).update(extra)
 
-    def warn_truncation(
+    def warn_light(
             self,
             params: dict[int, ParamValues],
             states: dict[int, ComponentState]
@@ -314,21 +314,31 @@ class ComponentPlans:
         parameters of each by index (see params) and the states of
         those that have one (see GalaxyStage.evaluate), whose extent
         cuts more than 1% of its light on a grid with a depth axis
-        (see Bounded.extent_cut), and where an option of a component
-        shapes it rather than holds it (see Truncated).
+        (see Bounded.extent_cut), or whose light is not as deep as the
+        voxels of that (see Bounded.light_depth), and where an option of
+        a component shapes it rather than holds it (see Truncated).
         """
         components = self._galaxy.components()
         for i, plan in self.plans.items():
             component = components[i]
             label = components[i].label(i)
-            extent = None
             if self._depth is not None and isinstance(component, Bounded):
                 extent = component.extent_cut(params[i])
-            if extent is not None and extent[1] > _MAX_CUT:
-                option, cut = extent
-                _log.warning(
-                    f"{label}: its {option} cuts {cut:.1%} of its light: "
-                    f"{option} shapes it; raise it")
+                if extent is not None and extent[1] > _MAX_CUT:
+                    option, cut = extent
+                    _log.warning(
+                        f"{label}: its {option} cuts {cut:.1%} of its "
+                        f"light: {option} shapes it; raise it")
+                # (one that is turned is only looked at)
+                deep = component.light_depth(params[i]) \
+                    if self._galaxy.turn() is None else None
+                if deep is not None and deep < self._depth.step:
+                    _log.warning(
+                        f"{label}: the voxels do not resolve its light "
+                        f"along the line of sight, {deep:.2g} arcsec deep; "
+                        f"lower the step of the depth axis (the option "
+                        f"depth: {{step: ...}} of the observation) from "
+                        f"{self._depth.step:g} to that or less")
             if isinstance(plan, Truncated):
                 plan.warn_truncation(params[i], states.get(i), label)
 

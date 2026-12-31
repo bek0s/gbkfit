@@ -534,6 +534,16 @@ class Bounded(Protocol):
 
     def extent_cut(self, params: ParamValues) -> tuple[str, float] | None:
         """
+
+    def light_depth(self, params: ParamValues) -> float | None:
+        """
+        Return how deep its light is along the line of sight, at the
+        values of its parameters: the length (arcsec) of a uniform
+        density of the same light there (its surface density over its
+        density), where half its light is. The voxels of a depth axis
+        sample it as they should if they are not deeper. None if they
+        do not sample a density.
+        """
         Return the option that sets its sphere (e.g. 'rmax'), if one
         does, and the share of its light outside it that it cuts on a
         grid with a depth axis, at the values of its parameters; None if

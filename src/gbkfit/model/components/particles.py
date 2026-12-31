@@ -568,6 +568,10 @@ class Particles(Component, abc.ABC):
         """Return None: its sphere holds all its light (see Bounded)."""
         return None
 
+    def light_depth(self, params: ParamValues) -> None:
+        """Return None: each particle is in a voxel (see Bounded)."""
+        return None
+
     def plan(
             self,
             target: SceneTarget,

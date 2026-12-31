@@ -451,6 +451,23 @@ def test_a_warning_says_when_rmax_cuts_the_light(
     assert ('its rmax cuts' in caplog.text) == warns
 
 
+@pytest.mark.parametrize('q, warns', [(0.02, True), (0.2, False)])
+def test_a_warning_says_when_the_voxels_do_not_resolve_the_light(
+        driver, evaluate_cases, force_evaluation, caplog, q, warns):
+    # A round Gaussian of sigma 3 arcsec, seen from its axis: q
+    # sqrt(2 pi) sigma deep, 0.15 and 1.5 arcsec, in voxels of 0.25
+    spheroid = dict(
+        type='continuum_spheroid', profile=dict(type='mge', ngauss=1),
+        rmax=14)
+    properties = dict(xpos=0, ypos=0, posa=0, incl=0, i0=[1], sigma=[3],
+                      q=[q])
+    assert component_parser.load(dict(spheroid)).light_depth(properties) \
+        == pytest.approx(q * np.sqrt(2 * np.pi) * 3)
+    force_evaluation('depth')
+    evaluate_cases([image(driver, spheroid)], properties)
+    assert ('do not resolve its light' in caplog.text) == warns
+
+
 @pytest.mark.parametrize('profile, properties', [
     (dict(type='sersic'), dict(ie=1, re=2, n=2, q=0)),
     (dict(type='sersic'), dict(ie=1, re=0, n=2, q=0.5)),

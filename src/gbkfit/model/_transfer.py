@@ -276,7 +276,7 @@ class TransferPlan:
         and with line opacity, 'total_line_tau', the optical depth of
         their lines at each channel (the mean of its sub-channels). With
         extra outputs, a warning says where zmax shapes a disk
-        (see ComponentPlans.warn_truncation).
+        (see ComponentPlans.warn_light).
 
         Parameters
         ----------
@@ -327,7 +327,7 @@ class TransferPlan:
         if with_extras:
             for plans, galaxy_values, galaxy_states in zip(
                     self._plans, values, states):
-                plans.warn_truncation(galaxy_values, galaxy_states)
+                plans.warn_light(galaxy_values, galaxy_states)
 
         self._write_lines(values)
         self._write_fields(values, states, grids, point, extras, layers=True)

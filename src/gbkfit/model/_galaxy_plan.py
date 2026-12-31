@@ -73,7 +73,7 @@ class GalaxyPlan:
         components none (see ComponentPlans.add_extras): here of the
         light of several emitters, and with opacity of their dimmed
         light. With extra outputs, a warning says where zmax shapes a
-        disk (see ComponentPlans.warn_truncation).
+        disk (see ComponentPlans.warn_light).
 
         Parameters
         ----------
@@ -113,7 +113,7 @@ class GalaxyPlan:
                 driver.mem_fill(obdata, 0)
         values = plans.params(params)
         if out_extra is not None:
-            plans.warn_truncation(values, states)
+            plans.warn_light(values, states)
 
         outputs = outputs | dict(bdata=bdata, odata=odata, obdata=obdata)
 

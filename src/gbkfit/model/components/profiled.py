@@ -5,10 +5,12 @@ if they do (see ComponentMotion): the base of spheroids and bars.
 """
 
 import abc
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar, Protocol, TypeAlias
 
 import numpy as np
+import scipy.optimize
 
 from gbkfit.config import InputError
 from gbkfit.driver import Driver
@@ -35,6 +37,10 @@ from .nodes import Nodes
 from .plan import SceneTarget
 from .roles import Light, Opacity, light_pdescs, role_options
 
+
+# The logarithm of the radius of half the light of a component is within
+# this of that of its rmax
+_HALF_LIGHT_SPAN = 20.0
 
 # The largest radius of a component of a light profile
 RMax: TypeAlias = Length
@@ -315,6 +321,29 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
         """
         return 'rmax', self._profile.cut(
             params, self.reach(params), self._rmax)
+
+    def light_depth(self, params: ParamValues) -> float:
+        """
+        Return how deep its light is along the line of sight
+        (see Bounded), at the radius of its profile that holds half of
+        it (infinite without light).
+        """
+        if not self._profile.flux(params) > 0:
+            return math.inf
+
+        def beyond(log_r: float) -> float:
+            return self._profile.cut(params, 1.0, np.exp(log_r)) - 0.5
+        middle = np.log(self._rmax)
+        r = np.exp(scipy.optimize.brentq(
+            beyond, middle - _HALF_LIGHT_SPAN, middle + _HALF_LIGHT_SPAN))
+        return self._depth_at(params, float(r))
+
+    @abc.abstractmethod
+    def _depth_at(self, params: ParamValues, r: float) -> float:
+        """
+        Return its surface density on a line of sight over its largest
+        density there, at the point of its profile of the radius r.
+        """
 
     def followed_density(self) -> FollowedDensity:
         """
