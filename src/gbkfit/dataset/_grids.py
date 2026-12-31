@@ -17,8 +17,8 @@ from gbkfit.config import (
     ConfigError, ConfigProblem, DataFile, InputError, dumped_file,
     error_location, split_data_file, user_problems, warn)
 from gbkfit.grid import (
-    Coords, Grid, SpectralAxis, SpectralCoords, grid_options,
-    make_cube_grid, per_axis, rest_of_convention)
+    Coords, Grid, SkyProjection, SpectralAxis, SpectralCoords,
+    grid_options, make_cube_grid, per_axis, rest_of_convention)
 from gbkfit.io import (
     SpectralReading, check_companion, check_error_unit, check_footprint,
     data_unit, has_wcs, header_shape, model_header, model_shape,
@@ -28,6 +28,13 @@ from .data import Data, DataFiles, dump_items
 
 if TYPE_CHECKING:
     from .base import Dataset, DatasetGrid
+
+
+# How close a step (relative) and a rotation (degrees) given for a
+# dataset are to those of its files to be the same: 0.01 of a pixel over
+# 1e4 pixels, so that those of a dump are
+_SAME_STEP = 1e-6
+_SAME_ROTA = 1e-4
 
 
 class FileReferences(NamedTuple):
@@ -57,6 +64,23 @@ def grid_coords(
         rpix=coords.rpix,
         rval=coords.rval,
         rota=coords.rota if rota is None else rota)
+
+
+def grid_projection(
+        coords: Coords,
+        step: float | Sequence[float] | None,
+        rota: float | None
+) -> SkyProjection | None:
+    """
+    Return the projection of the sky on the grid of a dataset, that of
+    the world coordinates of its files; none if step or rota are given
+    instead of those of the files, and are others.
+    """
+    same = (
+        (step is None or np.allclose(
+            step, coords.step[:2], rtol=_SAME_STEP, atol=0))
+        and (rota is None or abs(rota - coords.rota) <= _SAME_ROTA))
+    return coords.projection if same else None
 
 
 def stated_options(
@@ -138,13 +162,14 @@ def read_item(
         rota: float | None = None,
         spectral: SpectralAxis | None = None,
         footprint: DataFile | None = None
-) -> tuple[Data, dict[str, Any]]:
+) -> tuple[Data, dict[str, Any], SkyProjection | None]:
     """
     Read the one data item of a dataset of a type from its files
     (see Data.from_files), and return it with the options of the grid of
     the dataset: the world coordinates of the file of its values, but
     those given (see grid_coords and cube_coords), and the footprint of
-    its file, if any (see read_footprint).
+    its file, if any (see read_footprint); and with the projection of
+    the sky on its pixels, if any (see grid_projection).
 
     Raises
     ------
@@ -167,7 +192,7 @@ def read_item(
         options = cube_coords(coords, step, rota, spectral)
     options['footprint'] = read_footprint(
         footprint, files.data, references.reading, cls.spectral_axis)
-    return item, options
+    return item, options, grid_projection(coords, step, rota)
 
 
 def read_footprint(

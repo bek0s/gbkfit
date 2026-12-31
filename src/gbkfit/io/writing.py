@@ -15,7 +15,7 @@ import numpy as np
 
 import gbkfit.units
 from gbkfit.config import InputError
-from gbkfit.grid import Coords
+from gbkfit.grid import Coords, SkyProjection
 from .beams import Beam, beam_keywords, beams_hdu
 from .formats import write_image
 from .headers import parse_wcs, with_shape
@@ -52,8 +52,8 @@ def write_data(
     """
     Write data with the world coordinates of the model to a FITS file.
 
-    The axes of the data are the x and y axes of the sky (RA and Dec,
-    TAN projection, rotated with a PC matrix), alone
+    The axes of the data are the x and y axes of the sky (in the
+    projection of the coordinates, see SkyProjection), alone
     (spectral_axis = None) or followed by the spectral axis
     (spectral_axis = 2, a velocity) or by a position along the line of
     sight (spectral_axis = None, in arcsec); or a position along a slit
@@ -258,25 +258,39 @@ def _with_frame(
 
 
 def _sky_keywords(coords: Coords) -> dict[str, float | str]:
-    """Return the header keywords of the x and y axes on the sky."""
-    step_x, step_y = coords.step[:2]
-    rota = np.radians(coords.rota)
+    """
+    Return the header keywords of the x and y axes on the sky, of the
+    projection of the coordinates (see SkyProjection).
+    """
+    projection = coords.projection or _gnomonic(coords)
+    step, rpix = np.array(coords.step[:2]), np.array(coords.rpix[:2])
+    crpix = rpix + np.array(projection.centre) / step + 1
+    # The rows of the PC matrix are scaled by CDELT, so PC is a rotation
+    # only for square pixels
+    cdelt = np.array([-step[0], step[1]]) / 3600
+    pc = np.array(projection.matrix) * step / cdelt[:, None]
+    return dict(projection.keywords) | dict(
+        CRPIX1=crpix[0], CRPIX2=crpix[1], CDELT1=cdelt[0], CDELT2=cdelt[1],
+        PC1_1=pc[0, 0], PC1_2=pc[0, 1], PC2_1=pc[1, 0], PC2_2=pc[1, 1])
+
+
+def _gnomonic(coords: Coords) -> SkyProjection:
+    """
+    Return the gnomonic projection (TAN) of ICRS around the reference
+    pixel of world coordinates.
+    """
     # The +y axis points to the position angle rota, and the +x axis to
     # rota - 90 (east is to the left of north). Intermediate world x
-    # points east and y north. The rows of the PC matrix are scaled by
-    # CDELT, so PC is a rotation only for square pixels.
-    cd = np.array([
-        [-step_x * np.cos(rota), step_y * np.sin(rota)],
-        [step_x * np.sin(rota), step_y * np.cos(rota)]]) / 3600
-    cdelt = np.array([-step_x, step_y]) / 3600
-    pc = cd / cdelt[:, None]
-    return dict(
-        CTYPE1='RA---TAN', CUNIT1='deg', CDELT1=cdelt[0],
-        CRPIX1=coords.rpix[0] + 1, CRVAL1=coords.rval[0],
-        CTYPE2='DEC--TAN', CUNIT2='deg', CDELT2=cdelt[1],
-        CRPIX2=coords.rpix[1] + 1, CRVAL2=coords.rval[1], RADESYS='ICRS',
-        PC1_1=pc[0, 0], PC1_2=pc[0, 1],
-        PC2_1=pc[1, 0], PC2_2=pc[1, 1])
+    # points east and y north.
+    rota = np.radians(coords.rota)
+    matrix = np.array([
+        [-np.cos(rota), np.sin(rota)], [np.sin(rota), np.cos(rota)]]) / 3600
+    return SkyProjection(
+        (('CTYPE1', 'RA---TAN'), ('CTYPE2', 'DEC--TAN'),
+         ('CUNIT1', 'deg'), ('CUNIT2', 'deg'),
+         ('CRVAL1', coords.rval[0]), ('CRVAL2', coords.rval[1]),
+         ('RADESYS', 'ICRS')),
+        (0.0, 0.0), tuple(tuple(row) for row in matrix.tolist()))
 
 
 def _offset_keywords(

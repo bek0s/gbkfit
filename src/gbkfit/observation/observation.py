@@ -21,7 +21,7 @@ from gbkfit.config import (
 from gbkfit.cosmology import Cosmology
 from gbkfit.dataset import Data, Dataset, Deferred
 from gbkfit.driver import Driver
-from gbkfit.grid import GridData, SpectraData
+from gbkfit.grid import GridData, SkyProjection, SpectraData
 from gbkfit.io import Beam
 from gbkfit.lensing import MultiPlane
 from gbkfit.model import DataUnit, DepthUnit, Galaxy, Reference
@@ -71,12 +71,16 @@ class DataProperties(NamedTuple):
         Where the instrument looked
         (see DatasetGrid.deferred_footprint), read when first used; None
         for data without one.
+    projection : SkyProjection, optional
+        How the sky is projected on the pixels of the data (see Coords);
+        None for data without pixels on the sky, or that do not say.
     """
     options: tuple[str, ...]
     units: dict[str, tuple[astropy.units.UnitBase | None, Beam | None]]
     correlated_noise: bool
     measured: Deferred | None
     footprint: Deferred | None
+    projection: SkyProjection | None = None
 
     def same(self, other: DataProperties) -> bool:
         """
@@ -92,7 +96,8 @@ class DataProperties(NamedTuple):
                     for key in self.units)
             and self.correlated_noise == other.correlated_noise
             and _same_values(self.measured, other.measured)
-            and _same_values(self.footprint, other.footprint))
+            and _same_values(self.footprint, other.footprint)
+            and self.projection == other.projection)
 
 
 class SeenPlane(NamedTuple):

@@ -167,7 +167,7 @@ class DatasetSlitSpectra(DatasetGrid):
             data, mask, error, unit, beam,
             spectral_correlation=spectral_correlation,
             error_kind=error_kind, mask_kind=mask_kind)
-        item, options = _grids.read_item(
+        item, options, _ = _grids.read_item(
             cls, files, step, rpix, rval, spectral=spectral,
             footprint=footprint)
         # The slit along the x axis of the files, unless its angle is

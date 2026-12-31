@@ -151,7 +151,8 @@ class DatasetRegionSpectra(Dataset):
             data, mask, error, unit, beam,
             spectral_correlation=spectral_correlation,
             error_kind=error_kind, mask_kind=mask_kind)
-        spectra, options = _grids.read_item(cls, files, spectral=spectral)
+        spectra, options, _ = _grids.read_item(
+            cls, files, spectral=spectral)
         dataset = cls(spectra, regions, options['spectral'])
         return cleaned(dataset, outliers, mask_whole_spectra)
 

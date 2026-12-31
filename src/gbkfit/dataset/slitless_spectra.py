@@ -132,9 +132,10 @@ class DatasetSlitlessSpectra(DatasetGrid):
         files = DataFiles(
             data, mask, error, unit, beam, error_kind=error_kind,
             mask_kind=mask_kind)
-        item, options = _grids.read_item(
+        item, options, projection = _grids.read_item(
             cls, files, step, rpix, rval, rota, footprint=footprint)
-        return cleaned(cls(item, **options), outliers)
+        return cleaned(
+            cls(item, **options).projected(projection), outliers)
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,

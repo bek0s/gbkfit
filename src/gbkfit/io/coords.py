@@ -16,7 +16,7 @@ import astropy.wcs.utils
 import numpy as np
 
 from gbkfit.config import InputError
-from gbkfit.grid import Coords, Rest, per_axis
+from gbkfit.grid import Coords, Rest, SkyProjection, per_axis
 from .headers import centre_missing_crpix, header_shape, parse_wcs
 from .orientation import model_axis_flips, model_axis_order
 from .spectral import log_velocity_axis, spectral_terms, velocity_scale
@@ -37,6 +37,16 @@ _COUPLING_TOLERANCE = 1e-10
 # angle of its axes (0 if they are perpendicular): rounding left by the
 # tools that compute the matrices of headers
 _SKEW_TOLERANCE = 1e-6
+
+# The keywords of the celestial axes of a header that do not depend on
+# its pixels (see SkyProjection), by how they start
+_PROJECTION_KEYWORDS = (
+    'CTYPE', 'CUNIT', 'CRVAL', 'PV', 'LONPOLE', 'LATPOLE', 'RADESYS',
+    'EQUINOX')
+
+# How far (in pixels) a reference pixel and its position on the sky,
+# both given, may be apart in the header, for its projection to hold
+_REFERENCE_TOLERANCE = 1e-3
 
 
 def coords_from_header(
@@ -102,7 +112,9 @@ def coords_from_header(
     Returns
     -------
     Coords
-        The world coordinates.
+        The world coordinates, with the projection of the header, unless
+        both a reference pixel and a position that is not its own in the
+        header are given.
 
     Raises
     ------
@@ -126,9 +138,10 @@ def coords_from_header(
             f"{source}: the spectral axis must be the axis "
             f"{spectral_axis + 1}; it is the axis {spec + 1}")
     step, rpix, rval, rota = _grid_of_wcs(source, wcs, rpix=rpix, rval=rval)
-    return Coords(
+    coords = Coords(
         step, rpix, rval, rota,
         spectral_terms(source, header, wcs, rest, medium, log_medium))
+    return coords._replace(projection=_projection(source, wcs, coords))
 
 
 def _grid_of_wcs(
@@ -195,6 +208,35 @@ def _grid_of_wcs(
     return (
         tuple(float(x) for x in step), tuple(float(x) for x in rpix),
         tuple(float(x) for x in rval), float(rota))
+
+
+def _projection(
+        source: str, wcs: astropy.wcs.WCS, coords: Coords
+) -> SkyProjection | None:
+    """
+    Return the projection of a WCS on the pixels of the world
+    coordinates found for it (see _grid_of_wcs). None without celestial
+    axes, or if the reference pixel is elsewhere on the sky in the WCS
+    (see coords_from_header).
+    """
+    if wcs.wcs.lng < 0:
+        return None
+    # They are the first two axes, in the orientation of the model
+    step, rpix = np.array(coords.step[:2]), np.array(coords.rpix[:2])
+    ra, dec, _ = _sky_reference(source, wcs, list(coords.rpix))
+    offset = np.hypot(
+        ((coords.rval[0] - ra + 180) % 360 - 180) * np.cos(np.radians(dec)),
+        coords.rval[1] - dec) * 3600
+    if offset > _REFERENCE_TOLERANCE * step.min():
+        return None
+    keywords = tuple(
+        (key, value) for key, value in wcs.celestial.to_header().items()
+        if key.startswith(_PROJECTION_KEYWORDS))
+    centre = (wcs.wcs.crpix[:2] - 1 - rpix) * step
+    matrix = wcs.pixel_scale_matrix[:2, :2] / step
+    return SkyProjection(
+        keywords, tuple(centre.tolist()),
+        tuple(tuple(row) for row in matrix.tolist()))
 
 
 def _per_axis(

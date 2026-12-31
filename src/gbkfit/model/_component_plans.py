@@ -14,7 +14,7 @@ import numpy as np
 
 import gbkfit.units
 from gbkfit.driver import DeviceArray
-from gbkfit.grid import Coords, Grid, GridData
+from gbkfit.grid import Grid, GridData
 from gbkfit.params import ParamValues
 from .components.base import Bounded
 from .components.plan import (
@@ -431,10 +431,10 @@ class ComponentPlans:
                 data.reshape(data.shape[-2:]), grid.coords, None, unit)
         depth = self._depth
         zero = depth.zero if depth_zero is None else depth_zero
-        coords = Coords(
-            tuple(grid.coords.step) + (depth.step,),
-            tuple(grid.coords.rpix) + (-zero / depth.step,),
-            tuple(grid.coords.rval) + (0.0,), grid.coords.rota)
+        coords = grid.coords._replace(
+            step=tuple(grid.coords.step) + (depth.step,),
+            rpix=tuple(grid.coords.rpix) + (-zero / depth.step,),
+            rval=tuple(grid.coords.rval) + (0.0,), spectral=None)
         return GridData(data, coords, None, unit)
 
     def output_extra(

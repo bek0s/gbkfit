@@ -10,6 +10,7 @@ import sys
 
 import numpy as np
 import pytest
+from astropy.wcs import WCS
 import ruamel.yaml
 from astropy.io import fits
 
@@ -362,6 +363,42 @@ def test_outputs_have_the_beam_of_the_data(tmp_path):
         assert header['BUNIT'] == 'Jy beam-1'
         assert {key: header[key] for key in beam} == pytest.approx(beam)
     assert 'BMAJ' not in run.read(run.product('wresidual')).header
+
+
+def test_outputs_are_projected_on_the_sky_as_the_data(tmp_path):
+    # The products and the extra outputs, of data in a SIN projection
+    # with a reference pixel degrees away, but not of a step given
+    # instead of that of the data
+    config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
+    [observation] = config['observations']
+    spectral = observation['spectral']
+    size = (spectral['size'], *observation['size'][::-1])
+    grid = data_grid(observation)
+    header = fits.Header(dict(
+        CTYPE1='RA---SIN', CTYPE2='DEC--SIN', CUNIT1='deg', CUNIT2='deg',
+        CRVAL1=50.0, CRVAL2=-60.0, CRPIX1=4000.0, CRPIX2=-3000.0,
+        CDELT1=-2 / 3600, CDELT2=2 / 3600, RADESYS='FK5', EQUINOX=2000.0,
+        CTYPE3='VRAD', CUNIT3='km/s', CRVAL3=0.0, CRPIX3=size[0] / 2 + 0.5,
+        CDELT3=10.0))
+    fits.writeto(tmp_path / 'data.fits', np.ones(size, np.float32), header)
+    del grid['step']
+    pair(config, grid | dict(
+        data=str(tmp_path / 'data.fits'), error=0.1, rpix=[23.5, 23.5],
+        spectral=dict()))
+    run = run_eval(
+        'model', config, tmp_path / 'model', extra_outputs=True)
+    expected = WCS(header).celestial.pixel_to_world([0, 47], [0, 47])
+    model = WCS(run.read(run.product('model')).header).celestial
+    assert model.pixel_to_world(
+        [0, 47], [0, 47]).separation(expected).arcsec.max() < 1e-4
+    # (an image of the PSF is not on the sky)
+    extras = [
+        run.read(product).header for product in run.products()
+        if product.path.endswith('.fits') and product.kind != 'model']
+    assert {header.get('CTYPE1') for header in extras} == {'RA---SIN', None}
+    config['datasets'][0]['step'] = 3
+    run = run_eval('model', config, tmp_path / 'other')
+    assert run.read(run.product('model')).header['CTYPE1'] == 'RA---TAN'
 
 
 def test_region_spectra_outputs_and_residuals(tmp_path):

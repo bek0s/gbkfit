@@ -17,7 +17,8 @@ from gbkfit.config import (
     ConfigProblem, FinitePositive, InputError, TypedParser,
     TypedSerializable, collect_problems, config_path, constructor_of,
     parse_options_for_callable)
-from gbkfit.grid import GRID_TITLES, Grid, SpectralAxis, make_grid
+from gbkfit.grid import (
+    GRID_TITLES, Grid, SkyProjection, SpectralAxis, make_grid)
 from . import _grids, _noise, _outliers, _resampling
 from .deferred import Deferred
 from .data import Data, DataFiles, NoiseCorrelation
@@ -590,6 +591,25 @@ class DatasetGrid(Dataset):
         copied = object.__new__(type(self))
         copied.__dict__.update(self.__dict__)
         copied._counted = None
+        return copied
+
+    def projected(self, projection: SkyProjection | None) -> Self:
+        """
+        Return a copy of it with a projection of the sky on its pixels,
+        that of its files (see Coords).
+
+        Parameters
+        ----------
+        projection : SkyProjection or None
+            The projection.
+
+        Returns
+        -------
+        DatasetGrid
+            The copy.
+        """
+        copied = copy.copy(self)
+        copied._grid = self._grid.projected(projection)
         return copied
 
     @classmethod

@@ -680,6 +680,53 @@ def test_rota_follows_lonpole(tmp_path):
     assert same_angle(read_data(path)[1].rota, expected, tolerance=1e-4)
 
 
+@pytest.mark.parametrize('ctype', [
+    ('RA---SIN', 'DEC--SIN'), ('RA---NCP', 'DEC--NCP'),
+    ('GLON-CAR', 'GLAT-CAR')])
+def test_files_keep_the_projection_of_the_data(tmp_path, ctype):
+    # A cutout degrees away from the reference pixel of its header, as
+    # those of surveys, with the reference of the model given on it: the
+    # file written has the pixels where the data have them, also on a
+    # finer grid with a margin (as that of the extra outputs of a model)
+    header = dict(
+        CTYPE1=ctype[0], CTYPE2=ctype[1], CUNIT1='deg', CUNIT2='deg',
+        CRVAL1=50.0, CRVAL2=-60.0, CRPIX1=1200.0, CRPIX2=-900.0,
+        CDELT1=-6 / 3600, CDELT2=6 / 3600, EQUINOX=2000.0)
+    path = write_map(tmp_path / 'data.fits', header)
+    data, coords = read_data(path, rpix=[12, 9])
+    finer = coords._replace(
+        step=(3.0, 3.0), rpix=tuple(2 * (x + 0.5) - 0.5 + 4 for x in (12, 9)))
+    assert coords.projection == finer.projection is not None
+    written = str(tmp_path / 'written.fits')
+    x, y = np.meshgrid(np.arange(24.0), np.arange(20.0))
+
+    def sky(filename, x, y):
+        return astropy.wcs.WCS(fits.getheader(filename)).pixel_to_world(
+            x, y).icrs
+    expected = sky(path, x, y)
+    write_data(written, data, coords)
+    assert sky(written, x, y).separation(expected).arcsec.max() < 1e-4
+    assert read_data(written, rpix=[12, 9])[1].rval \
+        == pytest.approx(coords.rval, abs=1e-9)
+    write_data(written, np.ones((48, 56)), finer, overwrite=True)
+    assert sky(written, 2 * (x + 0.5) + 3.5, 2 * (y + 0.5) + 3.5).separation(
+        expected).arcsec.max() < 1e-4
+
+
+def test_a_reference_elsewhere_on_the_sky_has_no_projection(tmp_path):
+    # A reference pixel and a position that are not one point of the
+    # header: its projection does not hold for them
+    header = dict(
+        CTYPE1='RA---SIN', CTYPE2='DEC--SIN', CUNIT1='deg', CUNIT2='deg',
+        CRVAL1=50.0, CRVAL2=-60.0, CRPIX1=12.0, CRPIX2=10.0,
+        CDELT1=-6 / 3600, CDELT2=6 / 3600)
+    path = write_map(tmp_path / 'data.fits', header)
+    _, own = read_data(path, rpix=[11, 9], rval=[50.0, -60.0])
+    assert own.projection is not None
+    _, other = read_data(path, rpix=[11, 9], rval=[50.1, -60.0])
+    assert other.projection is None
+
+
 @pytest.mark.parametrize('option', [
     dict(rpix=[10, None]), dict(rval=[None, 2.0]), dict(rpix=[10, None],
                                                         rval=[None, 2.0])])

@@ -687,28 +687,30 @@ class ObservationSky(Observation, abc.ABC):
 
     def _data_properties_of(self, dataset: Dataset) -> DataProperties:
         """
-        Return what a dataset of it says of how it was measured
-        (see Observation._data_properties_of): also whether the noise of
-        an item is correlated, and of data on a grid, where the
-        instrument looked and, of kinds whose data are on pixels
-        (see _data_pixels_shape), the pixels where they have values that
-        count: both read when first used, as the plan takes them (making
-        it for data reads their headers alone).
+        Return what a dataset of it says of how it was measured (see
+        Observation._data_properties_of): also whether the noise of an
+        item is correlated, and of data on a grid, how the sky is
+        projected on it, where the instrument looked and, of kinds whose
+        data are on pixels (see _data_pixels_shape), the pixels where
+        they have values that count: both read when first used, as the
+        plan takes them (making it for data reads their headers alone).
         """
         grid = dataset if isinstance(dataset, DatasetGrid) else None
         return super()._data_properties_of(dataset)._replace(
             correlated_noise=has_correlated_noise(dataset),
             measured=None if grid is None or self._data_pixels_shape() is None
             else grid.counted_pixels(),
-            footprint=None if grid is None else grid.deferred_footprint())
+            footprint=None if grid is None else grid.deferred_footprint(),
+            projection=None if grid is None
+            else grid.grid().coords.projection)
 
     def _take_data_properties(self, properties: DataProperties) -> None:
         """
         Keep what the data it is made for say of how they were measured
         (see Observation._take_data_properties): data of correlated
         noise choose the floating type of its model, if not given
-        (see the class); and their beams are checked against its PSF
-        (see check_beams).
+        (see the class); the sky is projected on its grid as on theirs;
+        and their beams are checked against its PSF (see check_beams).
 
         Raises
         ------
@@ -721,6 +723,7 @@ class ObservationSky(Observation, abc.ABC):
             options = self._sky_options._replace(dtype=np.dtype(np.float64))
             _check_fft_dtype(options.dtype, options.fft_dtype)
             self._sky_options = options
+        self._grid = self._grid.projected(properties.projection)
         check_beams(
             {key: beam for key, (_, beam) in properties.units.items()},
             self._sky_options.instrument, self)
@@ -953,7 +956,7 @@ class ObservationSky(Observation, abc.ABC):
         Raise ValueError unless the data were measured on the grid of
         this observation. Kinds of other data override this.
         """
-        if dataset.grid() != self._grid:
+        if dataset.grid().projected(None) != self._grid.projected(None):
             desc = describe_typed_class(self.__class__, 'observation')
             raise ValueError(
                 f"the data are on the grid {dataset.grid()}, but {desc} "

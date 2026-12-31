@@ -133,7 +133,8 @@ class DatasetPixelMoments(DatasetGrid):
             **_grids.grid_coords(coords, step, rota),
             footprint=_grids.read_footprint(
                 footprint, next(iter(files.values())).data))
-        return cleaned(dataset, outliers)
+        projection = _grids.grid_projection(coords, step, rota)
+        return cleaned(dataset.projected(projection), outliers)
 
     @classmethod
     def file_problems(

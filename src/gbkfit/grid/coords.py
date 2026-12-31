@@ -26,6 +26,7 @@ __all__ = [
     'Coords',
     'Grid',
     'GridData',
+    'SkyProjection',
     'SpectraData',
     'SpectralCoords',
     'grid_options',
@@ -65,6 +66,33 @@ class SpectralCoords(NamedTuple):
     frame: RestFrame | None = None
 
 
+class SkyProjection(NamedTuple):
+    """
+    How the sky is projected on the pixels of data, as the header of
+    their file says.
+
+    The model takes the sky as flat around the reference pixel
+    (see Coords). The files that it writes have the projection of the
+    data, so that their positions on the sky are those of the data, also
+    far from the reference pixel.
+
+    Attributes
+    ----------
+    keywords : tuple
+        The keywords of the header that do not depend on the pixels, and
+        their values (e.g. CTYPE1, CRVAL1, PV2_1 and RADESYS).
+    centre : tuple of float
+        The reference point of the header (CRPIX) from the reference
+        pixel of the model, along x and y (arcsec).
+    matrix : tuple
+        The intermediate world coordinates of the header (degrees; a row
+        for each) of 1 arcsec along x and y.
+    """
+    keywords: tuple[tuple[str, str | float], ...]
+    centre: tuple[float, float]
+    matrix: tuple[tuple[float, float], tuple[float, float]]
+
+
 class Coords(NamedTuple):
     """
     The world coordinates of the pixels of data, in the units of the
@@ -90,12 +118,16 @@ class Coords(NamedTuple):
         What the velocities of the data are: of their spectral axis, or
         of their values without one (e.g. a map of velocities); None if
         nothing is known.
+    projection : SkyProjection or None
+        How the sky is projected on the pixels, of data on the sky from
+        files. None: gnomonic (TAN) around the reference pixel.
     """
     step: tuple[float, ...]
     rpix: tuple[float, ...]
     rval: tuple[float, ...]
     rota: float
     spectral: SpectralCoords | None = None
+    projection: SkyProjection | None = None
 
     def axes(self, *indices: int) -> Coords:
         """
@@ -208,6 +240,24 @@ class Grid(NamedTuple):
             tuple(self.size[axis] for axis in sky),
             self.coords.axes(*sky)._replace(spectral=None), None)
 
+    def projected(self, projection: SkyProjection | None) -> Grid:
+        """
+        Return the grid with another projection of the sky on its pixels
+        (see Coords).
+
+        Parameters
+        ----------
+        projection : SkyProjection or None
+            The projection.
+
+        Returns
+        -------
+        Grid
+            The grid.
+        """
+        return self._replace(
+            coords=self.coords._replace(projection=projection))
+
     def spectral(self) -> Grid:
         """
         Return the grid of the spectral axis.
@@ -226,7 +276,8 @@ class Grid(NamedTuple):
         if axis is None:
             raise ValueError("the grid has no spectral axis")
         return Grid(
-            (self.size[axis],), self.coords.axes(axis)._replace(rota=0), 0)
+            (self.size[axis],),
+            self.coords.axes(axis)._replace(rota=0, projection=None), 0)
 
 
 class GridData(NamedTuple):
