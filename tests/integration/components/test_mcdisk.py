@@ -161,6 +161,13 @@ IMAGES = {
         core_sersic=dict(
             rpt2_re=8, rpt2_n=3, rpt2_rb=3, rpt2_g=0.5, rpt2_b=4),
         ferrers=dict(rpt2_rout=11, rpt2_b=2)).items()
+} | {
+    # Wide densities, whose tail beyond the last ring holds clouds too
+    f'wide_{density}': (
+        dict(rptraits=dict(type=density)), dict(rpt_s=12) | shape, 0.02)
+    for density, shape in dict(
+        exponential={}, gauss={}, ggauss=dict(rpt_b=1.5), lorentz={},
+        moffat=dict(rpt_b=2.5), sech2={}).items()
 } | dict(
     # A negative disk, and one whose outer rings alone are negative: the
     # clouds of a negative ring carry negative flux

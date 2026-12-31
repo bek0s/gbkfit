@@ -15,7 +15,8 @@ from gbkfit.grid import Coords, Grid, make_grid
 from gbkfit.model import (
     Band, ContinuumTracer, DepthAxis, DepthUnit, Extras, LinesTracer, Scene,
     SceneState, TransferScenePlan, View, galaxy_parser)
-from gbkfit.model._transfer import LineResolution, _placement, warn_resolution
+from gbkfit.model._transfer import (
+    LineResolution, _placement, _ResolutionTracker, warn_resolution)
 from gbkfit.model.components.plan import SceneTarget
 from gbkfit.observation import (
     Depth, DepthGroup, ObservationGroup, observation_parser)
@@ -846,6 +847,28 @@ def test_a_coarse_march_of_line_opacity_warns(
     assert len(logged) == len(warnings)
     for warning, message in zip(warnings, logged):
         assert warning in message
+
+
+def test_the_resolution_is_that_of_voxels_of_light_and_opacity():
+    # A line of sight of 5 voxels in channels of 10, whose velocity
+    # jumps by 100 at each. The second emits nothing and the fourth has
+    # no opacity, both of narrow lines: they do not count, so that no
+    # two that count are neighbours
+    emission, velocity, dispersion, opacity = np.array([
+        [0.5, 0, 0.5, 0.5, 0.5], [0, 100, 200, 300, 400],
+        [10, 1, 10, 1, 20], [2, 2, 2, 0, 2]])
+    fields = np.stack((emission, velocity, dispersion, opacity))
+    everywhere = np.ones((1, 1), dtype=bool)
+
+    def resolution(*slabs):
+        tracker = _ResolutionTracker(10.0, (1, 1))
+        for slab in slabs:
+            tracker.add((0, 0), slab[:, :, None, None], np.ones(1))
+        return tracker.resolution(everywhere)
+    assert resolution(fields) == (1.0, 0.0)
+    # The last after the third, in one slab or in the next
+    assert resolution(fields[:, [2, 4]]) == (1.0, 20.0)
+    assert resolution(fields[:, [2]], fields[:, [4]]) == (1.0, 20.0)
 
 
 def test_beyond_the_most_sub_channels_the_warning_says_to_oversample(

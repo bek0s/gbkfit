@@ -77,6 +77,28 @@ def test_weights_follow_the_plane_of_the_disk(driver):
     np.testing.assert_array_equal(weights, weights[:1].repeat(21, axis=0))
 
 
+def test_the_weights_of_a_slit_are_those_of_its_row(driver):
+    # The slit along the central row of the cube
+    spectral = dict(size=21, step=20, convention='relativistic')
+    weights = dict(
+        component='gas', traits=dict(type='azimuth_power', power=1))
+    cube, slit = (
+        config_group_plan(config(driver, observable, weights))
+        for observable in (
+            dict(type='pixel_spectra', size=[24, 25], step=[1, 1],
+                 spectral=spectral),
+            dict(type='slit_spectra', size=[24], step=[1], slit_pa=-90,
+                 spectral=spectral)))
+    params = gbkfit.params.ParamSpace.from_properties(
+        cube.group().pdescs(), PROPERTIES).evaluate()
+    expected, actual = (
+        plan.model_h(params)[0]['spectra'].weights for plan in (cube, slit))
+    assert expected[:, 12, :].min() < 0.1 and expected[:, 12, :].max() > 0.9
+    np.testing.assert_allclose(
+        np.broadcast_to(actual, (21, 24)),
+        np.broadcast_to(expected[:, 12, :], (21, 24)), atol=1e-5)
+
+
 def test_weights_are_worked_out_again_only_as_the_disk_turns(
         driver, monkeypatch):
     # Not for each evaluation: only when the values of the parameters of

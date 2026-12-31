@@ -76,6 +76,15 @@ def test_a_fit_of_solved_values_has_a_covariance():
     assert best.laplace is not None
 
 
+def test_a_covariance_without_laplace_samples():
+    objective, params = mock_fit(bounded_properties())
+    best = FitterScipyLeastSquares(
+        uncertainty=UncertaintyOptions(laplace_samples=0)
+    ).fit(objective, params).best()
+    assert best.covariance is not None
+    assert best.laplace is None
+
+
 def test_a_covariance_steps_to_the_side_the_parameters_take():
     # At xpos just above 0, the tie fails a step below: the difference
     # is one-sided there, not the end of the covariance

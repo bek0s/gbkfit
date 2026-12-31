@@ -333,6 +333,20 @@ def test_a_group_with_other_data_is_a_copy_of_the_same_parameters():
         group.for_datasets({2: brightness()})
 
 
+@pytest.mark.parametrize('unit, beam', [
+    ('mJy/beam', Beam(3, 2)), ('Jy/beam', Beam(3, 1))])
+def test_data_measured_otherwise_are_refused(unit, beam):
+    # Of the same pixels, in another unit or of another beam
+    def dataset(unit, beam):
+        return DatasetPixelBrightness(Data(
+            np.ones((8, 8)), error=np.ones((8, 8)), unit=unit, beam=beam))
+    observation = ObservationPixelBrightness.from_data(
+        dataset('Jy/beam', Beam(3, 2)))
+    observation.compared_data(dataset('Jy/beam', Beam(3, 2)))
+    with pytest.raises(ValueError, match="measured otherwise"):
+        observation.compared_data(dataset(unit, beam))
+
+
 def test_likelihoods_are_one_for_all_or_by_observation_name():
     # One for every observation; by name, the Gaussian for those left
     # out; the parameters are named after their observations
