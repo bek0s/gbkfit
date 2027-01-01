@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from gbkfit_server.api import openapi
+from gbkfit_server.drawing import pixels
 
 import pieces
 from answers import described, evaluated, read_arrays, rendered
@@ -332,6 +333,48 @@ def test_a_galaxy_with_a_name_is_drawn_as_one_without(client):
     assert [name for name, _ in named] == [name for name, _ in plain]
     for (_, array), (_, other) in zip(named, plain, strict=True):
         np.testing.assert_array_equal(array, other)
+
+
+# A galaxy of a thick disk, 20 arcsec wide
+THICK = dict(components=[RENDERED['components'][0] | dict(
+    type='line_thick_disk', rhtraits=dict(type='sech2', zmax=4))])
+
+
+@pytest.mark.parametrize('clouds', [
+    {}, dict(clouds=dict(type='fixed_count', nclouds=5000))])
+def test_the_maps_of_a_galaxy_do_not_depend_on_the_strips(
+        client, monkeypatch, clouds):
+    # Each strip is as deep as the whole field, and has the same clouds
+    galaxy = dict(components=[THICK['components'][0] | clouds])
+    of = dict(size=32, values=dict(gas_vpt_vt=200, gas_incl=70))
+
+    def arrays():
+        header, maps = drawn(client, galaxy, **of)
+        ids = header['extras'][0]['ids']
+        _, extra = read_arrays(rendered(
+            client, 'galaxy-extra', galaxy, name='vzdata', ids=ids, **of))
+        return maps | extra
+    whole = arrays()
+    # Strips of 5 rows, and one of the last 2
+    monkeypatch.setattr(pixels, '_STRIP_VOXELS', 5.5 * 32 * 32 * 2 ** 0.5)
+    strips = arrays()
+    assert list(strips) == list(whole)
+    for name, values in whole.items():
+        np.testing.assert_allclose(
+            strips[name], values, rtol=1e-4,
+            atol=1e-5 * np.nanmax(np.abs(values)), err_msg=name)
+
+
+def test_a_part_of_an_inclined_galaxy_has_all_its_light(client):
+    # The disk reaches far in front of a small field and behind it
+    of = dict(values=dict(gas_rpt_s=5, gas_rht_s=1, gas_incl=80))
+    header, whole = drawn(client, THICK, size=92, **of)
+    width = header['size'] * header['pixel_scale']
+    _, part = drawn(client, THICK, size=23, field_width=width / 4, **of)
+    # The pixels of both have the same size
+    middle = slice(92 // 2 - 23 // 2, 92 // 2 + 23 // 2)
+    light = whole['surface_brightness'][middle, middle].sum()
+    assert part['surface_brightness'].sum() == pytest.approx(light, rel=0.1)
 
 
 def test_an_extra_output_with_depth_is_projected_as_the_maps_are(client):

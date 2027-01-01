@@ -17,7 +17,6 @@ __all__ = [
     'field_width',
     'galaxy_centre',
     'load_galaxy',
-    'reference_pixel',
     'values_of'
 ]
 
@@ -88,25 +87,6 @@ def field_width(radius: float) -> float:
     radius of the galaxy (arcsec).
     """
     return 2 * _MARGIN * radius
-
-
-def reference_pixel(
-        size: int, step: float, centre: tuple[float, float]
-) -> list[float]:
-    """
-    Return the reference pixel (x, y) of a field. The model measures
-    positions from this pixel.
-
-    Parameters
-    ----------
-    size : int
-        The number of pixels along each side of the field.
-    step : float
-        The size of the pixels, in arcsec.
-    centre : tuple of float
-        The centre of the field (x, y), in arcsec.
-    """
-    return [(size - 1) / 2 - c / step for c in centre]
 
 
 def galaxy_centre(

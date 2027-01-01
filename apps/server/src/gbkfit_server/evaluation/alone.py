@@ -7,7 +7,7 @@ loaded galaxy for other values of its parameters (see LoadedAlone).
 
 import dataclasses
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 import astropy.units
@@ -16,19 +16,23 @@ import numpy.typing as npt
 
 from gbkfit.config import paths_relative_to
 from gbkfit.grid import VelocityConvention, doppler
-from gbkfit.model import Extras, galaxy_parser
+from gbkfit.model import galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.outputs import Output
 from gbkfit.project import Project
 from gbkfit_server.drawing.field import (
     field_width,
     galaxy_centre,
-    reference_pixel,
     values_of,
 )
-from gbkfit_server.drawing.ideal import component_names, lines_cube_options
+from gbkfit_server.drawing.ideal import (
+    component_names,
+    draw_strips,
+    lines_cube_options,
+)
 from gbkfit_server.drawing.maps import MapOf, component_maps
 from gbkfit_server.drawing.orientation import seen_from
+from gbkfit_server.drawing.pixels import IdealPixels
 from gbkfit_server.errors import Invalid, input_errors
 from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.rendering.task import key_of
@@ -156,34 +160,36 @@ def evaluate_alone(
     Invalid
         If a value of a parameter is not valid.
     """
-    moving, size = loaded.moving, subject.size
-    step = field_width(loaded.radius) / size
+    moving = loaded.moving
     values, value_files = values_of(context, subject, loaded.galaxy)
     with input_errors():
         galaxy = seen_from(loaded.galaxy, values, subject.view)
-        rpix = reference_pixel(size, step, galaxy_centre(galaxy, values))
+        field = IdealPixels.square(
+            galaxy, loaded.radius, subject.size, field_width(loaded.radius),
+            galaxy_centre(galaxy, values))
 
-        def through(channels: dict[str, Any] | None) -> ObservationGroup:
+        def through(
+                pixels: IdealPixels, channels: dict[str, Any] | None = None
+        ) -> ObservationGroup:
             # The galaxy with an ideal cube as its observation. The maps
             # do not depend on the channels, which can then be None.
             return ObservationGroup(
                 [galaxy], observation_parser.load([
-                    lines_cube_options(moving, size, step, rpix, channels)]),
+                    lines_cube_options(moving, channels) | pixels.options()]),
                 seen=[component_names(galaxy, moving)])
-        extras = Extras()
         context.tell('evaluating the maps')
-        group = through(None)
-        group.plan(context.driver).model_h(
-            group_values(group, values), extras)
+        strips = draw_strips(
+            context, field, through, values,
+            lambda extras: component_maps(galaxy, extras))
         axis = _cube_axis(galaxy.redshift(), moving)
-        low, high = map(float, axis.on_channels(
-            _velocity_range(component_maps(galaxy, extras))))
+        low, high = map(float, axis.on_channels(_velocity_range(strips)))
         offsets = _line_offsets(moving)
         low, high = low + min(offsets), high + max(offsets)
         width = _round_width((high - low) / (_NCHANNELS - 1))
         low = math.floor(low / width) * width
         nchannels = min(_NCHANNELS, math.ceil((high - low) / width) + 1)
-        group = through(dict(size=nchannels, step=width, rpix=0, rval=low))
+        group = through(
+            field, dict(size=nchannels, step=width, rpix=0, rval=low))
         context.tell('evaluating the cube')
         data = group.plan(context.driver).model_h(
             group_values(group, values))[0]
@@ -201,24 +207,26 @@ def evaluate_alone(
 
 
 def _velocity_range(
-        maps: Mapping[MapOf, np.ndarray]) -> tuple[float, float]:
+        strips: Iterable[Mapping[MapOf, np.ndarray]]) -> tuple[float, float]:
     """
     Return the lowest and the highest velocity (km/s) of the light of a
-    galaxy, from the maps of its components (see component_maps). Each
-    velocity counts with _SIGMAS times its dispersion on each side.
-    Return _NO_VELOCITIES if the maps have no velocities.
+    galaxy, from the maps of its components (see component_maps) in each
+    strip of the field. Each velocity counts with _SIGMAS times its
+    dispersion on each side. Return _NO_VELOCITIES if the maps have no
+    velocities.
     """
     lows, highs = [], []
-    for (component, quantity), velocity in maps.items():
-        if quantity != 'velocity':
-            continue
-        dispersion = maps.get(MapOf(component, 'dispersion'))
-        spread = _SIGMAS * np.nan_to_num(dispersion) \
-            if dispersion is not None else 0
-        finite = np.isfinite(velocity)
-        if finite.any():
-            lows.append(float(np.min((velocity - spread)[finite])))
-            highs.append(float(np.max((velocity + spread)[finite])))
+    for maps in strips:
+        for (component, quantity), velocity in maps.items():
+            if quantity != 'velocity':
+                continue
+            dispersion = maps.get(MapOf(component, 'dispersion'))
+            spread = _SIGMAS * np.nan_to_num(dispersion) \
+                if dispersion is not None else 0
+            finite = np.isfinite(velocity)
+            if finite.any():
+                lows.append(float(np.min((velocity - spread)[finite])))
+                highs.append(float(np.max((velocity + spread)[finite])))
     if not lows or max(highs) <= min(lows):
         return _NO_VELOCITIES
     return min(lows), max(highs)

@@ -5,13 +5,13 @@ drawn like its maps, from the same ideal observations.
 
 from collections.abc import Mapping
 from functools import partial
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 import numpy as np
 from pydantic import Field
 
 import gbkfit.units
-from gbkfit.model import Extras
+from gbkfit.model import Extras, Galaxy
 from gbkfit.model.extras import Extra
 from gbkfit_server.arrays import Arrays
 from gbkfit_server.errors import Invalid
@@ -20,7 +20,7 @@ from gbkfit_server.rendering.context import RenderContext
 from gbkfit_server.rendering.task import RenderTask
 from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
-from .ideal import evaluate_galaxy
+from .ideal import draw_galaxy
 from .projection import project
 
 
@@ -105,20 +105,43 @@ def _draw_extra(
         context: RenderContext, asked: GalaxyExtraRequest
 ) -> tuple[GalaxyExtra, dict[str, np.ndarray]]:
     """Draw an extra output of a galaxy."""
-    seen = evaluate_galaxy(context, asked, asked.view, asked.size)
+    drawn = draw_galaxy(
+        context, asked, asked.view, asked.size, partial(_draw_strip, asked))
+    output = drawn.strips[0].output
+    parts = [strip.values for strip in drawn.strips]
+    # A map has the rows of its strip. A list is the same in all strips.
+    return GalaxyExtra(
+        output=output, pixel_scale=drawn.step, centre=drawn.centre
+    ), dict(values=np.concatenate(parts) if output.ndim == 2 else parts[0])
+
+
+class _DrawnStrip(NamedTuple):
+    """An extra output as it is drawn for a strip of the field."""
+    output: ExtraOutput
+    values: np.ndarray
+
+
+def _draw_strip(
+        asked: GalaxyExtraRequest, _: Galaxy, extras: Extras) -> _DrawnStrip:
+    """
+    Draw an extra output for a strip of the field.
+
+    Raises
+    ------
+    Invalid
+        If the galaxy has no such output.
+    """
     extra = next((
-        extra for extra in seen.extras
+        extra for extra in extras
         if extra.name == asked.name and extra.ids == asked.ids), None)
     values = None if extra is None else _values_of(extra)
     if extra is None or values is None:
         component = asked.ids.get('component')
         of = f" of {component}" if component else ""
         raise Invalid(f"the galaxy has no output {asked.name}{of}")
-    return GalaxyExtra(
-        output=_output_of(extra, values), pixel_scale=seen.step,
-        centre=seen.centre), dict(
-            values=_projected(seen.extras, extra, values)
-            if values.ndim == 3 else values)
+    return _DrawnStrip(
+        _output_of(extra, values), _projected(extras, extra, values)
+        if values.ndim == 3 else values)
 
 
 def _projected(

@@ -23,7 +23,7 @@ from gbkfit_server.workspace.subjects import GalaxyModel, GalaxyView
 
 from .extra import LIGHT, ExtraOutput, extra_unit, outputs_of
 from .field import field_width, galaxy_centre, load_galaxy, values_of
-from .ideal import NoLight, evaluate_galaxy
+from .ideal import NoLight, draw_galaxy
 from .projection import project
 
 
@@ -124,13 +124,16 @@ def _draw_maps(
 ) -> tuple[GalaxyMaps, dict[str, np.ndarray]]:
     """Draw the maps of a galaxy."""
     try:
-        seen = evaluate_galaxy(
-            context, asked, asked.view, asked.size, asked.field_width,
-            asked.centre)
+        drawn = draw_galaxy(
+            context, asked, asked.view, asked.size, _draw_strip,
+            asked.field_width, asked.centre)
     except NoLight:
         return _unlit(context, asked), {}
-    maps = component_maps(seen.galaxy, seen.extras)
-    units = _light_units(seen.galaxy, seen.extras)
+    # All strips have the same maps, units and extra outputs
+    units, extras = drawn.strips[0].units, drawn.strips[0].extras
+    maps = {
+        of: np.concatenate([strip.maps[of] for strip in drawn.strips])
+        for of in drawn.strips[0].maps}
     return GalaxyMaps(
         maps=tuple(
             GalaxyMap(
@@ -138,10 +141,28 @@ def _draw_maps(
                 array=of.array, unit=units[of.component]
                 if of.quantity == 'surface_brightness' else KMS)
             for of in maps),
-        size=asked.size, pixel_scale=seen.step, centre=seen.centre,
-        systemic_velocity=systemic_velocity(seen.galaxy, seen.values),
-        extras=outputs_of(seen.extras)
+        size=asked.size, pixel_scale=drawn.step, centre=drawn.centre,
+        systemic_velocity=systemic_velocity(drawn.galaxy, drawn.values),
+        extras=extras
     ), {of.array: values for of, values in maps.items()}
+
+
+class _DrawnStrip(NamedTuple):
+    """
+    What is drawn of a strip of the field: its maps (see
+    component_maps), the units of the light (see _light_units), and its
+    extra outputs.
+    """
+    maps: dict[MapOf, np.ndarray]
+    units: dict[str | None, Unit]
+    extras: tuple[ExtraOutput, ...]
+
+
+def _draw_strip(galaxy: Galaxy, extras: Extras) -> _DrawnStrip:
+    """Draw a strip of the field from its extra outputs."""
+    return _DrawnStrip(
+        component_maps(galaxy, extras), _light_units(galaxy, extras),
+        outputs_of(extras))
 
 
 def _unlit(context: RenderContext, asked: GalaxyMapsRequest) -> GalaxyMaps:

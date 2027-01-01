@@ -22,6 +22,7 @@ from gbkfit_server.processes.worker import WorkerChannel, WorkerProcess
 
 
 __all__ = [
+    'OncePerRender',
     'main',
     'start_worker'
 ]
@@ -47,6 +48,30 @@ async def start_worker(workspace: str, *modules: str) -> WorkerProcess:
         __name__, workspace, *modules, cwd=workspace)
 
 
+class OncePerRender(logging.Filter):
+    """
+    A filter of log records that lets each message of a render through
+    once. A galaxy is evaluated in strips of its field (see
+    gbkfit_server.drawing.ideal.draw_strips), and the library would
+    repeat its warnings for each of them.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._messages: set[str] = set()
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Return whether the message of a record is new."""
+        message = record.getMessage()
+        is_new = message not in self._messages
+        self._messages.add(message)
+        return is_new
+
+    def start(self) -> None:
+        """Start a render: all messages are new again."""
+        self._messages.clear()
+
+
 def main() -> None:
     """Run a worker with the arguments of the command line."""
     channel = WorkerChannel()
@@ -61,7 +86,9 @@ def main() -> None:
         importlib.import_module(module)
     log = logging.getLogger('gbkfit')
     log.setLevel(logging.INFO)
-    log.addHandler(log_handler())
+    handler, once = log_handler(), OncePerRender()
+    handler.addFilter(once)
+    log.addHandler(handler)
     workspace, models = Workspace(sys.argv[1]), KeptModels()
 
     def rendered[Result](
@@ -70,6 +97,7 @@ def main() -> None:
         return Rendered(task.render(context), models.keys)
 
     for task, driver in channel.requests():
+        once.start()
         with RenderContext(
                 workspace, driver, channel.tell, models) as context:
             channel.answer(functools.partial(rendered, task, context))
