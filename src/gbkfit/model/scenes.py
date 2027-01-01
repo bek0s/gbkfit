@@ -120,8 +120,12 @@ class SceneEvaluation(enum.Enum):
       (TransferScenePlan), front to back, for line opacity and for
       galaxies that dim one another.
 
-    Where several could evaluate a scene, they give the same model: the
-    first of them that can is the one.
+    Where several could evaluate a scene, the first of them that can is
+    the one. They give the same model, except for the shape of the lines
+    where the velocity changes within a pixel (e.g. at the centre of a
+    galaxy that rotates): PLANE and DEPTH add up the lines of fine
+    points across the pixel, TRANSFER draws one Gaussian for each voxel,
+    of the same flux, mean velocity and dispersion.
     """
     PLANE = 'plane'
     DEPTH = 'depth'

@@ -280,7 +280,9 @@ class PeakArea:
         Give its pixels of the fields of the march of radiative transfer
         (see FieldsLayout) those of the light on its grid (drawn): the
         mean light, and its mean velocity, its dispersion, and its mean
-        position or line opacity.
+        position or line opacity. The march draws one Gaussian of them
+        for each voxel, not the sum of the lines of the points of the
+        grid, whose shape can be another (see SceneEvaluation).
         """
         driver = self._driver
         pixels = self.of('fields', data)
