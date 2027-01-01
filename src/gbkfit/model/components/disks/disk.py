@@ -385,6 +385,37 @@ class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
     def moved_by_mass(self) -> bool:
         return bool(self._nodal.circular_velocity_params())
 
+    def _amplitude_nonlinear(self, trait: traits.RPTrait) -> str | None:
+        if (reason := super()._amplitude_nonlinear(trait)) is not None:
+            return reason
+        single = trait.params_sm()['a'].is_scalar()
+        if self._clouds is not None:
+            if self._clouds.counts_flux():
+                return "the number of its clouds follows its light"
+            if not single:
+                return "its clouds are where its light is"
+        # The one amplitude of a density leaves its shape as it is
+        single = single and len(self._amplitudes()) == 1
+        if not single and self._density_moves():
+            return "its velocities take the shape of its density"
+        if not single and self._nodal.trait_params('rpt').wave:
+            return ("the light of its spiral beyond the last ring falls as "
+                    "its light at the rings does")
+        return None
+
+    def _density_moves(self) -> bool:
+        """
+        Check whether its velocities change with the shape of its
+        density: of a pressure support of no other fluid, or of an
+        equilibrium of its dispersion, a mean over its density traits,
+        if they have heights of their own.
+        """
+        if self.pressure_support() is not None and not self.fluid():
+            return True
+        return self.equilibrium() is not None \
+            and len(self._nodal.traits('rht')) > 1 \
+            and not self._nodal.shared('rht')
+
     def density_disk(self) -> _nodal.NodalDisk:
         """
         Return its disk: the mass of its galaxy can follow the density

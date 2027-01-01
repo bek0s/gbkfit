@@ -680,6 +680,13 @@ class _RPTraitMixture(RPTrait, abc.ABC):
     def has_tail(self) -> bool:
         return False
 
+    def amplitude_nonlinear(self) -> str:
+        # Where blobs overlap, the pixels around a narrow one take the
+        # means of the light of all only if it has light (see cores)
+        return (
+            f"the pixels around the blobs of its trait {self.type()!r} are "
+            f"drawn finer only where a blob has light")
+
     def cloud_flux(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray,
             edge: float

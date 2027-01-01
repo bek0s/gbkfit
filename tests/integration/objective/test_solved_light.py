@@ -14,13 +14,14 @@ import scipy.optimize
 
 from gbkfit.dataset import Data, DatasetPixelBrightness, DatasetPixelMoments
 from gbkfit.grid import SpectralAxis
-from gbkfit.model import Additive, LosvdTracer, galaxy_parser
+from gbkfit.model import (
+    Additive, LosvdTracer, component_parser, galaxy_parser)
 from gbkfit.objective import (
     LikelihoodGauss, Likelihoods, Objective, check_solves, comparison_of,
     solvable)
 from gbkfit.observation import (
     Depth, FluxScale, ObservationGroup, ObservationPixelBrightness,
-    ObservationPixelMoments)
+    ObservationPixelMoments, ObservationPixelSpectra)
 from gbkfit.params import ParamSpace, SolveGauss
 
 
@@ -39,6 +40,27 @@ TRUTH = dict(
     envelope_re=4.0, envelope_n=1.5)
 AMPLITUDES = (('core_i0', 0), ('core_i0', 1), ('envelope_ie', None))
 ERROR = 0.05
+
+# A disk of an exponential and a ring, or of other density traits, thin
+# or thick, and a cone, all in motion
+EXPONENTIAL = dict(type='exponential')
+RING = dict(type='gauss_ring')
+SPIRAL = dict(type='spiral', order=2, wavenumber='given')
+BLOBS = dict(type='mixture_gauss', nblobs=2)
+MAP = dict(type='map', size=[3, 3], step=4)
+GAUSS = dict(type='gauss', zmax=6)
+PRESSURE = dict(pressure_support=dict(type='jeans'))
+THIN = dict(
+    type='line_thin_disk', rnodes=[0, 3, 6, 9], rptraits=[EXPONENTIAL, RING],
+    vptraits=dict(type='arctan', direction='tan'),
+    dptraits=dict(type='uniform'))
+THICK = THIN | dict(type='line_thick_disk', rhtraits=GAUSS)
+BALANCED = {name: value for name, value in THICK.items()
+            if name != 'dptraits'} | dict(equilibrium=dict(gravity='rotation'))
+CONE = THICK | dict(
+    type='line_cone', vptraits=dict(type='uniform', direction='out'))
+ABSORBING = dict(
+    self_absorption=dict(coefficients=dict(type='uniform')))
 
 # Each amplitude solved above 0 (profiled: their integral has no exact
 # formula), of a broad prior
@@ -116,6 +138,90 @@ def test_solved_amplitudes_are_the_least_squares_of_their_parts(driver):
     np.testing.assert_allclose(expected.x, [4.0, 1.5, 0.3], rtol=0.05)
     assert chi2 == pytest.approx(2 * expected.cost, rel=1e-4)
     assert 0 < evaluation.nnuisance <= 3
+
+
+@pytest.mark.parametrize('component', [
+    THIN,
+    THIN | dict(rptraits=MAP),
+    THIN | PRESSURE | dict(rptraits=[EXPONENTIAL, SPIRAL]),
+    THICK,
+    THICK | dict(rhtraits=dict(type='equilibrium', gravity='rotation',
+                               zmax=6)),
+    THICK | dict(clouds=dict(type='fixed_count', nclouds=2000)),
+    BALANCED,
+    CONE,
+    dict(type='line_point', kinematics=dict(type='gauss'))])
+def test_a_model_is_the_sum_of_its_amplitudes(driver, component):
+    # Of disks, cones and points: the cube is that of each amplitude
+    # alone, times it
+    galaxy = galaxy_parser.load(dict(components=[copy.deepcopy(component)]))
+    group = ObservationGroup([galaxy], [ObservationPixelSpectra(
+        size=(16, 16), spectral=SpectralAxis(
+            size=20, step=30, convention='relativistic'),
+        depth=Depth(step=1))])
+    pdescs = group.pdescs()
+    values = {
+        name: pdesc.default() if pdesc.is_scalar()
+        else np.full(pdesc.size(), pdesc.default())
+        for name, pdesc in pdescs.items()}
+    amplitudes = {
+        name: np.linspace(1, 3, pdescs[name].size())
+        for name, form in galaxy.linear_params().items()
+        if isinstance(form, Additive)}
+    assert amplitudes
+    values |= {
+        name: 1.5 if pdescs[name].is_scalar() else amplitude
+        for name, amplitude in amplitudes.items()}
+    elements = [
+        (name, None if pdescs[name].is_scalar() else k)
+        for name, amplitude in amplitudes.items()
+        for k in range(len(amplitude))]
+    plan = group.plan(driver)
+    model = plan.model_h(values)[0]['spectra'].data
+    pieces = plan.linear_pieces_d(values, elements, [0])[0]
+    total = driver.mem_copy_d2h(pieces.base['spectra'].data) + np.tensordot(
+        [values[name] if k is None else values[name][k]
+         for name, k in elements],
+        driver.mem_copy_d2h(pieces.pieces['spectra']), axes=1)
+    assert model.max() > 0
+    np.testing.assert_allclose(total, model, atol=2e-6 * model.max())
+
+
+@pytest.mark.parametrize('component, message', [
+    (THIN | dict(rptraits=dict(type='nw_uniform')), "beyond the last radius"),
+    (THIN | dict(rptraits=BLOBS), "only where a blob has light"),
+    (THIN | dict(rptraits=[EXPONENTIAL, RING, SPIRAL]), "light of its spiral"),
+    (THIN | PRESSURE, "velocities take the shape of its density"),
+    (BALANCED | dict(rhtraits=[GAUSS, GAUSS]),
+     "velocities take the shape of its density"),
+    (THICK | dict(clouds=dict(type='fixed_flux', cflux=0.01)),
+     "number of its clouds follows its light"),
+    (THICK | dict(rptraits=MAP, clouds=dict(type='fixed_count', nclouds=100)),
+     "clouds are where its light is"),
+    (THICK | ABSORBING, "light absorbs itself"),
+    (CONE | ABSORBING, "light absorbs itself"),
+    (dict(type='line_spheroid', rmax=10, profile=dict(type='sersic'),
+          vptraits=dict(type='uniform', direction='tan'),
+          dptraits=dict(type='uniform')) | ABSORBING, "light absorbs itself"),
+    (dict(type='dust_thick_disk', rnodes=[0, 5], rptraits=EXPONENTIAL,
+          rhtraits=GAUSS), "optical depth of its dust"),
+    (dict(type='dust_spheroid', rmax=10, profile=dict(type='sersic')),
+     "optical depth of its dust")])
+def test_components_say_why_they_are_not_linear_in_their_amplitudes(
+        component, message):
+    reasons = component_parser.load(
+        copy.deepcopy(component)).linear_params().values()
+    assert reasons
+    for reason in reasons:
+        assert message in reason
+
+
+def test_the_density_of_a_fluid_leaves_the_light_linear():
+    # The pressure support of a disk whose gas is mass disks of its
+    # galaxy does not take its light
+    disk = component_parser.load(
+        copy.deepcopy(THIN | PRESSURE | dict(fluid='gas')))
+    assert disk.linear_params() == dict(rpt_a=Additive(), rpt2_a=Additive())
 
 
 @pytest.mark.parametrize('change, message', [

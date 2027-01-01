@@ -148,6 +148,12 @@ class Clouds(TypedSerializable, abc.ABC):
         return self._deposit
 
     @abc.abstractmethod
+    def counts_flux(self) -> bool:
+        """
+        Check whether the number of clouds of a pool follows its flux.
+        """
+
+    @abc.abstractmethod
     def counts(
             self, pool_flux: np.ndarray, trait_pools: Sequence[int]
     ) -> np.ndarray:
@@ -250,6 +256,9 @@ class CloudsFixedCount(Clouds):
         """Return the number of clouds of each density trait."""
         return self._nclouds
 
+    def counts_flux(self) -> bool:
+        return False
+
     def counts(
             self, pool_flux: np.ndarray, trait_pools: Sequence[int]
     ) -> np.ndarray:
@@ -312,6 +321,9 @@ class CloudsFixedFlux(Clouds):
     def cflux(self) -> float:
         """Return the flux of each cloud."""
         return self._cflux
+
+    def counts_flux(self) -> bool:
+        return True
 
     def counts(
             self, pool_flux: np.ndarray, trait_pools: Sequence[int]

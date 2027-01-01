@@ -290,6 +290,13 @@ class Opacity(abc.ABC):
         the observations that see the light of the component see.
         """
 
+    @abc.abstractmethod
+    def nonlinear(self) -> str:
+        """
+        Return why no model is linear in the amplitudes of the density
+        of its component.
+        """
+
 
 class DustOpacity(Opacity):
     """
@@ -317,6 +324,9 @@ class DustOpacity(Opacity):
 
     def dims_others(self) -> bool:
         return True
+
+    def nonlinear(self) -> str:
+        return "it is the optical depth of its dust"
 
     def law(self) -> ExtinctionLaw | None:
         """Return the extinction law, if any (none: grey dust)."""

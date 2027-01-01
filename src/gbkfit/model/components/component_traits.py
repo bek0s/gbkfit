@@ -13,6 +13,7 @@ from typing import Any
 from gbkfit.config import InputError, TypedParser
 from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
+from ..linearity import Additive, Orbits
 from . import traits
 from ._nodal import MAX_TRAITS, Nodal, with_default_height_traits
 from ._profiles import traited_families
@@ -385,6 +386,32 @@ class NodalShape[N: Nodal](Component, abc.ABC):
             for name, option in self._nodal.trait_owners().items()
             if name in owners})
         return owners
+
+    def linear_params(self) -> dict[str, Additive | Orbits | str]:
+        return {
+            name: self._amplitude_nonlinear(trait) or Additive()
+            for name, trait in self._amplitudes().items()}
+
+    def _amplitudes(self) -> dict[str, traits.RPTrait]:
+        """
+        Return its density traits by the names of their amplitudes, but
+        those whose amplitude its galaxy gives (see traits.WaveInput).
+        """
+        pdescs = self.pdescs()
+        names = self._nodal.nodal_traits().params('rpt').pnames
+        return {
+            names_['a']: trait
+            for trait, names_ in zip(self._nodal.traits('rpt'), names)
+            if names_['a'] in pdescs}
+
+    def _amplitude_nonlinear(self, trait: traits.RPTrait) -> str | None:
+        """
+        Return why its models are not linear in the amplitude of one of
+        its density traits, if they are not.
+        """
+        if (opacity := self.opacity()) is not None:
+            return opacity.nonlinear()
+        return trait.amplitude_nonlinear()
 
     def constants(self) -> dict[str, Any]:
         return dict(

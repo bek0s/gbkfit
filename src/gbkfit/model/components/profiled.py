@@ -262,7 +262,9 @@ class ProfiledComponent[S: LightShape](Component, abc.ABC):
         # the weights of the orbits of its stars, if they move on orbits
         # whose weights are solved
         reason = self._profile.amplitudes_nonlinear()
-        if self._motion is not None and self._motion.takes_light():
+        if (opacity := self.opacity()) is not None:
+            reason = opacity.nonlinear()
+        elif self._motion is not None and self._motion.takes_light():
             reason = f"its {self._motion.kind()} kinematics take its light"
         params: dict[str, Additive | Orbits | str] = dict.fromkeys(
             self._profile.amplitudes(), reason or Additive())

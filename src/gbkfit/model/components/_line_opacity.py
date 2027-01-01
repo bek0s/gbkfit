@@ -111,6 +111,9 @@ class LineOpacity(Opacity, Serializable):
     def dims_others(self) -> bool:
         return False
 
+    def nonlinear(self) -> str:
+        return "its light absorbs itself"
+
     def coefficients(
             self
     ) -> tuple[RPTrait, ...] | dict[str, tuple[RPTrait, ...]]:

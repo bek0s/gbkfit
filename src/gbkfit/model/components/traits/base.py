@@ -484,6 +484,19 @@ class RPTrait(PTrait, abc.ABC):
         """
         return ('a',)
 
+    def amplitude_nonlinear(self) -> str | None:
+        """
+        Return why it is not linear in its amplitude a (in each of its
+        values, if it has several), if it is not. Here, of a node-wise
+        one: its tail falls as its values at the last nodes do
+        (see tail_scale).
+        """
+        if 'a' in self.params_rnw(2) and self.has_tail():
+            return (
+                f"the light of its trait {self.type()!r} beyond the last "
+                f"radius falls as its values at the radii do")
+        return None
+
 
 class RHTrait(HTrait, abc.ABC):
     """

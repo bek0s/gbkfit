@@ -14,6 +14,7 @@ from gbkfit.config import TypedParser, TypedSerializable, check_options
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import ParamScalarDesc, ParamValues
 from ..geometries import Turn, geometry_pdesc
+from ..linearity import Additive, Orbits
 from ._host import grid_pixels, line_spectra, line_window, optical_depths
 from ._maps import host_maps
 from .base import Component, ComponentPart, FrameParams, dump_name
@@ -410,6 +411,9 @@ class Point(Component, abc.ABC):
 
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         return self._pdescs
+
+    def linear_params(self) -> dict[str, Additive | Orbits | str]:
+        return dict(flux=Additive())
 
     def gives_flux(self) -> bool:
         return True

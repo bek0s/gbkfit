@@ -194,7 +194,7 @@ def test_the_solves_are_checked_before_any_plan(tmp_path):
     # is no objective, and nothing to check, but in a setup of mock
     # data, whose fits compare every observation (they were skipped)
     properties = PARAMS['properties'] | dict(
-        rpt_a=dict(solve=dict(type='gauss', mean=1, std=1)))
+        xpos=dict(solve=dict(type='gauss', mean=1, std=1)))
     # (data with errors: those without have a warning of their own)
     data = image(tmp_path / 'image.fits') | dict(error=1)
     config = dict(
@@ -202,9 +202,9 @@ def test_the_solves_are_checked_before_any_plan(tmp_path):
         observations=[imaged()], datasets=[data],
         params=dict(properties=properties))
     (problem,) = gbkfit.describe(config).problems
-    assert problem.path == ['params', 'properties', 'rpt_a']
+    assert problem.path == ['params', 'properties', 'xpos']
     assert problem.message == (
-        "rpt_a cannot be solved: the model is not linear in it; fit it "
+        "xpos cannot be solved: the model is not linear in it; fit it "
         "instead")
     del config['datasets']
     config['observations'] = [observation()]
