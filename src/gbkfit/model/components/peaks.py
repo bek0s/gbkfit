@@ -14,7 +14,8 @@ import numpy as np
 
 from gbkfit.driver import DeviceArray, Driver
 from ._host import grid_pixels, planes_at, planes_of
-from .plan import DepthPlanes, NativeGrid, PixelPoint
+from .depth import DepthPlanes
+from .plan import NativeGrid, PixelPoint
 
 
 # The pixels (and planes) on each side of that of a peak that are drawn

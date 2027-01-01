@@ -13,6 +13,7 @@ from . import (
     particles, plan, points, roles, stage, tracers)
 from .base import *
 from .component_traits import *
+from .depth import *
 from .extinction import *
 from .light_profiles import *
 from .lines import *
@@ -120,6 +121,7 @@ __all__ = [
 ]
 __all__ += base.__all__
 __all__ += component_traits.__all__
+__all__ += depth.__all__
 __all__ += extinction.__all__
 __all__ += light_profiles.__all__
 __all__ += lines.__all__

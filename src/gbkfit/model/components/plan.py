@@ -1,9 +1,9 @@
 """
 The evaluation of a component on a driver (ComponentPlan): what one
-scene asks of it (SceneTarget), the grid it evaluates on (NativeGrid)
-and its depth axis (DepthAxis), how it holds its fields for the march
-of radiative transfer (FieldsLayout), the cubes of opacity of the dust
-(OpacityCubes), and what a plan can do besides (Truncated, Absorbing).
+scene asks of it (SceneTarget), the grid it evaluates on (NativeGrid),
+how it holds its fields for the march of radiative transfer
+(FieldsLayout), the cubes of opacity of the dust (OpacityCubes), and
+what a plan can do besides (Truncated, Absorbing).
 """
 
 import abc
@@ -17,6 +17,7 @@ import numpy as np
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Grid
 from gbkfit.params import ParamValues
+from .depth import DepthPlanes
 from .stage import ComponentState
 from .tracers import EmittedView, View
 
@@ -25,55 +26,8 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    'DepthAxis',
     'Truncated'
 ]
-
-
-class DepthPlanes(NamedTuple):
-    """
-    The planes of a depth axis: the positions of their middles and their
-    lengths along the line of sight (arcsec).
-    """
-    positions: np.ndarray
-    lengths: np.ndarray
-
-
-class DepthAxis(NamedTuple):
-    """
-    An axis along the line of sight (z): its number of voxels, their
-    size and the position of the first (arcsec). It can go on beyond
-    both ends of the voxels in planes of other lengths (ends, from the
-    voxels outwards), for the light that fades out there (see Fading):
-    it adds to the line of sight, and the extra outputs, which have the
-    voxels alone, do not show it.
-    """
-    size: int
-    step: float
-    zero: float
-    ends: tuple[float, ...] = ()
-
-    def nplanes(self) -> int:
-        """Return the number of its planes: its voxels and its ends."""
-        return self.size + 2 * len(self.ends)
-
-    def voxels(self) -> slice:
-        """Return where its voxels are among its planes."""
-        return slice(len(self.ends), len(self.ends) + self.size)
-
-    def planes(self) -> DepthPlanes:
-        """Return its planes, in the order of their positions."""
-        sides = np.cumsum((0.0,) + self.ends)
-        beyond = (sides[1:] + sides[:-1]) / 2
-        near = self.zero - self.step / 2
-        far = near + self.size * self.step
-        return DepthPlanes(
-            np.concatenate([
-                near - beyond[::-1],
-                self.zero + self.step * np.arange(self.size),
-                far + beyond]),
-            np.concatenate([
-                self.ends[::-1], np.full(self.size, self.step), self.ends]))
 
 
 class OpacityCubes(NamedTuple):
@@ -109,7 +63,7 @@ class NativeGrid(TypedDict):
     whose first plane is at spat_zero[2].
 
     A grid whose columns, rows or planes are not as far apart everywhere
-    (see DepthAxis and peaks.PeakArea) has their positions, on the
+    (see DepthLine and peaks.PeakArea) has their positions, on the
     device, and the lengths of the planes along the line of sight (see
     the native GridArgs::spat_points). The planes are those of the whole
     depth axis, which the components evaluated on the host take from

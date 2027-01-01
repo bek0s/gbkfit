@@ -25,7 +25,7 @@ from gbkfit.model import (
     AdditiveScenePlan, Component, DataUnit, DepthUnit, Galaxy, Reference,
     Scene, SceneEvaluation, ScenePlan, TransferScenePlan, View,
     check_data_unit)
-from gbkfit.model.components.plan import DepthAxis
+from gbkfit.model.components.depth import DepthAxis
 from ..observation import SeenGalaxies, SeenPlane
 from .depth import Depth
 

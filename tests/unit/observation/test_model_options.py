@@ -8,12 +8,11 @@ options they accept and reject.
 import logging
 import re
 
-import numpy as np
 import pytest
 
 from gbkfit.config import ConfigError, config_path, error_message, strict_mode
 from gbkfit.grid import Coords, Grid
-from gbkfit.model import DepthAxis, Nodes, SceneEvaluation, galaxy_parser
+from gbkfit.model import Nodes, SceneEvaluation, galaxy_parser
 from gbkfit.model.components._nodal import parse_component_rnode_args
 from gbkfit.model.components.traits.options import Harmonic
 from gbkfit.model.components.traits.spirals import Spiral
@@ -257,35 +256,17 @@ def test_depth_axis(depth, axis, caplog):
     grid = Grid(
         (8, 12), Coords((1, 0.5), (3.5, 5.5), (0, 0), 0), None)
     caplog.set_level(logging.WARNING)
-    assert depth.axis(grid, 5, 0) == DepthAxis(*axis)
+    assert depth.axis(grid, 5, 0)[:3] == axis
     # Legacy is shorter than the diagonal by choice: no warning
     assert 'shorter than the galaxies need' not in caplog.text
 
 
-def test_the_depth_axis_goes_on_as_far_as_the_light():
-    # Beyond its voxels (to 5 arcsec, half the diagonal), by default, in
-    # planes that grow with the distance from the centre, none shorter
-    # than a voxel
+def test_the_depth_axis_goes_on_beyond_its_voxels_by_default():
     grid = Grid(
         (8, 12), Coords((1, 0.5), (3.5, 5.5), (0, 0), 0), None)
-    axis = Depth().axis(grid, 0, 60)
-    positions, lengths = axis.planes()
-    edges = positions - lengths / 2
-    np.testing.assert_allclose(edges[1:], positions[:-1] + lengths[:-1] / 2)
-    np.testing.assert_allclose(positions, -positions[::-1], atol=1e-12)
-    assert len(positions) == axis.nplanes()
-    assert positions[-1] + lengths[-1] / 2 >= 60
-    np.testing.assert_allclose(
-        positions[axis.voxels()], np.arange(10) - 4.5)
-    np.testing.assert_allclose(lengths[axis.voxels()], 1)
-    near = -(positions + lengths / 2)[:len(axis.ends)]
-    np.testing.assert_allclose(
-        lengths[:len(axis.ends)], np.maximum(0.12 * near, 1))
-    # It does not where the voxels hold the light, nor if its extent
-    # says so
-    assert not Depth().axis(grid, 0, 5).ends
+    assert Depth().axis(grid, 0, 60)[3:] == (60, True)
     for extent in ('diagonal', 'legacy', 20):
-        assert not Depth(extent=extent).axis(grid, 0, 60).ends
+        assert Depth(extent=extent).axis(grid, 0, 60)[3:] == (60, False)
 
 
 @pytest.mark.parametrize('name', COMPONENTS)

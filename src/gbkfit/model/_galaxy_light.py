@@ -12,9 +12,10 @@ from gbkfit.cosmology import Cosmology
 from gbkfit.driver import Driver
 from gbkfit.grid import Grid
 from gbkfit.params import ParamValues
-from ._component_plans import native_grid
 from ._galaxy_stage import GalaxyStage
-from .components.plan import DepthAxis, SceneTarget
+from ._grids import galaxy_grid
+from .components.depth import DepthAxis
+from .components.plan import SceneTarget
 from .components.tracers import EmittedView
 from .scenes import IMAGE_SPECTRAL_AXIS
 
@@ -126,7 +127,7 @@ class GalaxyLight:
         """
         indices = tuple(self._plans if components is None else components)
         self._check(indices, depth)
-        native = native_grid(
+        native, voxels, _ = galaxy_grid(
             self._driver, self._dtype, grid, IMAGE_SPECTRAL_AXIS, depth)
         light = self._driver.mem_alloc_d(
             native['spat_size'][::-1], self._dtype)
@@ -141,7 +142,7 @@ class GalaxyLight:
                 self._galaxy.seen_values(i, params), native,
                 dict(bdata=light), None, states.get(i))
         cube = self._driver.mem_copy_d2h(light)
-        return cube[0] if depth is None else cube[depth.voxels()]
+        return cube[0] if depth is None else cube[voxels]
 
     def _check(
             self, indices: Sequence[int], depth: DepthAxis | None

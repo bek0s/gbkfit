@@ -13,7 +13,7 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Serializable, check_options, warn
 from gbkfit.grid import Grid, Length
 from gbkfit.model import MAX_SUBCHANNELS
-from gbkfit.model.components.plan import DepthAxis
+from gbkfit.model.components.depth import DepthAxis
 
 
 __all__ = [
@@ -26,12 +26,6 @@ _Extent: TypeAlias = Annotated[
     Literal['galaxy', 'diagonal', 'legacy'], Choices(
         galaxy='Spans the galaxies', diagonal='Diagonal of the image',
         legacy='Longer image axis (legacy)')]
-
-# The length of each plane beyond the voxels of the extent 'galaxy',
-# over the distance of its near side from the centre: the light of an
-# exponential disk at 82 degrees is within 0.1% with these, and the
-# pixels of one of a value per ring within 10% (40% at 0.25)
-_GROWTH = 0.12
 
 
 class Depth(Serializable):
@@ -56,8 +50,7 @@ class Depth(Serializable):
           is in front of its centre and behind it. Each plane is 12% as
           long as it is far from the centre; there are none if the
           light does not go that far. The extra outputs do not show
-          them, and the galaxies of a group that can pass through each
-          other (see ObservationGroup: depth_order) do not have them;
+          them;
         - 'diagonal': the diagonal of the x and y axes of the grid the
           galaxies are evaluated on (the grid of the data, oversampled
           and padded for the convolutions), the longest line across the
@@ -67,6 +60,11 @@ class Depth(Serializable):
           depth axis of its own, that of each galaxy;
         - 'legacy': the longer (in arcsec) of those x and y axes, as the
           3d models of earlier versions took it.
+
+        Galaxies of a group that can pass through each other (see
+        ObservationGroup: depth_order) each have their axis, at their
+        positions along one line of sight, which also has such longer
+        planes between them, whatever the extent.
 
         An axis that is shorter than the light loses what is beyond its
         ends: a warning says so for a length shorter than 'diagonal'
@@ -181,18 +179,6 @@ class Depth(Serializable):
                 f"the galaxies need ({galaxy:g} arcsec, the diagonal of the "
                 f"grid or twice their bounding radius): their density "
                 f"beyond its ends is lost; its extent 'galaxy' holds it")
-        ends = _growing_planes(size * step / 2, light_reach, step) \
-            if self._extent == 'galaxy' else ()
-        return DepthAxis(size, step, -(size / 2 - 0.5) * step, ends)
-
-
-def _growing_planes(start: float, end: float, step: float) -> tuple[float, ...]:
-    """
-    Return the lengths of planes from the distance start of the centre
-    to end, one after the other (see _GROWTH), none shorter than step.
-    """
-    lengths = []
-    while start < end:
-        lengths.append(max(_GROWTH * start, step))
-        start += lengths[-1]
-    return tuple(lengths)
+        return DepthAxis(
+            size, step, -(size / 2 - 0.5) * step, light_reach,
+            self._extent == 'galaxy')

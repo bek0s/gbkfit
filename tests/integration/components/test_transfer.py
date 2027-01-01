@@ -13,10 +13,10 @@ import gbkfit.params
 from gbkfit.config import ConfigError
 from gbkfit.grid import Coords, Grid, make_grid
 from gbkfit.model import (
-    Band, ContinuumTracer, DepthAxis, DepthUnit, Extras, LinesTracer, Scene,
+    Band, ContinuumTracer, DepthUnit, Extras, LinesTracer, Scene,
     SceneState, TransferScenePlan, View, galaxy_parser)
 from gbkfit.model._transfer import (
-    LineResolution, _placement, _ResolutionTracker, warn_resolution)
+    LineResolution, _ResolutionTracker, warn_resolution)
 from gbkfit.model.components.plan import SceneTarget
 from gbkfit.observation import (
     Depth, DepthGroup, ObservationGroup, observation_parser)
@@ -716,18 +716,62 @@ def test_a_group_far_apart_is_its_galaxies_in_order(driver, separation):
     assert_same_model(model(group, b_separation=3 * separation), ordered)
 
 
-def test_only_the_stretches_that_no_galaxy_reaches_are_left_out():
-    # Two small galaxies (a, b) 100 arcsec apart, and a large one (c)
-    # just behind b that reaches past a: the stretch between a and b is
-    # not empty, and all keep their separations. Without c, the stretch
-    # is left out, in whole voxels.
-    small = DepthAxis(11, 1.0, -5.0)
-    large = DepthAxis(401, 1.0, -200.0)
-    _, placed = _placement([0.0, 100.0, 101.0], [small, small, large], 500)
-    assert placed[1] - placed[0] == 100
-    assert placed[2] - placed[0] == 101
-    _, placed = _placement([0.0, 100.0], [small, small], 500)
-    assert placed[1] - placed[0] == 11
+@pytest.mark.parametrize('gas', [
+    GAS, GAS | dict(clouds=dict(type='fixed_count', nclouds=200_000)),
+    THIN_GAS, GAS_CONE, GAS_SPHEROID, line_opacity(GAS, dict(type='uniform')),
+    NUCLEUS | dict(name='gas')], ids=[
+        'smooth', 'clouds', 'thin', 'cone', 'spheroid', 'line_opacity',
+        'point'])
+@pytest.mark.parametrize('separation', [0, 7.3, 60])
+def test_a_group_in_a_small_field_has_all_its_light(driver, gas, separation):
+    # Inclined galaxies deeper than the field of 8 arcsec, over one
+    # another, close and apart: what voxels that go on far enough give
+    galaxies = [
+        dict(name=name, components=[gas, DUST]) for name in ('a', 'b')]
+    values = PROPERTIES | dict(
+        gas_wall=30, gas_vpt_vo=200, gas_ie=1, gas_re=3, gas_n=1.5,
+        gas_q=0.6, gas_op_a=0.5, gas_xpos=0, gas_ypos=0, gas_flux=20,
+        gas_disp=25, gas_depth=8, gas_rpt_s=5, dust_rpt_s=6)
+    properties = dict(b_separation=separation)
+    for name, incl in (('a', 78), ('b', 60)):
+        properties |= galaxy_properties(
+            name, values | dict(gas_incl=incl, dust_incl=incl))
+    kind = dict(
+        type='pixel_spectra', size=[8, 8], step=[1, 1],
+        spectral=dict(size=31, step=20, convention='relativistic'))
+
+    def image(**depth):
+        cube, _ = galaxies_model(
+            driver, galaxies, properties,
+            [DepthGroup('pair', ('a', 'b'))], False, kind, depth=depth)
+        return cube.sum(axis=0)
+    data, whole = image(), image(extent=160, step=1)
+    assert data.sum() == pytest.approx(whole.sum(), rel=0.003)
+    np.testing.assert_allclose(data, whole, atol=0.01 * whole.max())
+
+
+def test_the_galaxies_of_a_group_move_from_one_evaluation_to_the_next(driver):
+    # As in a fit: one plan gives what a plan for each separation does,
+    # with more planes and with fewer than before
+    galaxies = galaxy_parser.load([
+        dict(name=name, components=[GAS, DUST]) for name in ('a', 'b')])
+    group = ObservationGroup(
+        galaxies, observation_parser.load([dict(
+            type='pixel_spectra', size=[8, 8], step=[1, 1],
+            spectral=dict(size=31, step=20, convention='relativistic'),
+            depth=dict(slab=5))]),
+        depth_order=[DepthGroup('pair', ('a', 'b'))])
+    values = galaxy_properties('a', PROPERTIES) \
+        | galaxy_properties('b', PROPERTIES)
+    values = {name: values.get(name, 0) for name in group.pdescs()}
+
+    def model(plan, separation):
+        data = plan.model_h(values | dict(b_separation=separation))
+        return next(iter(data[0].values())).data
+    plan = group.plan(driver)
+    for separation in (0, 90, 7.3, -40, 0):
+        np.testing.assert_array_equal(
+            model(plan, separation), model(group.plan(driver), separation))
 
 
 @pytest.mark.parametrize('depth_order, message', [

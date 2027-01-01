@@ -568,17 +568,17 @@ def _log_memory(
     (see ScenePlanner.depth_axes), before it is planned, and warn if
     what it holds for sure is more than MEMORY_WARNING: its light, and
     its transmission if it has light from behind (of a row a channel;
-    more with line opacity), and on a depth axis, a field there (of the
-    planes of the longest) for its dust or line opacity. On a depth
-    axis, it also logs the fields that its extra outputs hold, when
-    asked for (see Scene.extra_fields).
+    more with line opacity), and on a depth axis, a field there (of its
+    most planes, see Scene.depth_planes) for its dust or line opacity.
+    On a depth axis, it also logs the fields that its extra outputs
+    hold, when asked for (see Scene.extra_fields).
     """
     size_x, size_y = grid.size[:2]
     itemsize = np.dtype(dtype).itemsize
     light = (
         channels * size_x * size_y * itemsize
         * (2 if scene.behind() else 1))
-    planes = max((axis.nplanes() for axis in axes), default=0)
+    planes = scene.depth_planes(axes)
     field = planes * size_x * size_y * itemsize
     opacity = scene.has_dust() or scene.line_opacity()
     held = light + (field if opacity else 0)

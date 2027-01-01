@@ -73,6 +73,9 @@ class StandInScene:
     def evaluation(self):
         return SceneEvaluation.PLANE
 
+    def depth_planes(self, axes):
+        return 0
+
     def has_dust(self):
         return False
 

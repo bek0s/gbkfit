@@ -8,7 +8,8 @@ spectra of their lines.
 import numpy as np
 import scipy.special
 
-from .plan import DepthPlanes, NativeGrid
+from .depth import DepthPlanes
+from .plan import NativeGrid
 
 
 # The half-width of the window of channels of a line, in its

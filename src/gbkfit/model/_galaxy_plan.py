@@ -8,9 +8,11 @@ from typing import TYPE_CHECKING, Any
 from gbkfit.driver import DeviceArray
 from gbkfit.params import ParamValues
 from ._component_plans import ComponentPlans
+from ._grids import galaxy_grid
 from ._transfer import LineResolution
+from .components.depth import DepthAxis
 from .components.plan import (
-    PIXEL_CENTRES, DepthAxis, OpacityCubes, PixelPoint, SceneTarget)
+    PIXEL_CENTRES, OpacityCubes, PixelPoint, SceneTarget)
 from .components.stage import ComponentState
 from .extras import Extras
 
@@ -42,13 +44,16 @@ class GalaxyPlan:
     ):
         plans = ComponentPlans(galaxy, target, depth, emitters, cubes)
         self._plans = plans
+        self._grid = galaxy_grid(
+            target.driver, target.dtype, target.spatial, target.spectral,
+            depth)
         self._smoothing = target.smoothing
         # The cubes of opacity, and the kernels that accumulate them
         self._odata = None
         self._transfer: Any = None
         if plans.ncubes:
             self._odata = target.driver.mem_alloc_d(
-                (plans.ncubes,) + plans.native_grid['spat_size'][::-1],
+                (plans.ncubes,) + self._grid.native['spat_size'][::-1],
                 target.dtype)
             self._transfer = target.driver.native_class(
                 'Transfer', target.dtype)()
@@ -98,7 +103,7 @@ class GalaxyPlan:
         plans = self._plans
         driver = plans.driver
         dtype = plans.dtype
-        grid = plans.native_grid
+        grid = self._grid.native
         shape = grid['spat_size'][::-1]
         odata = self._odata
         extras = {} if out_extra is not None else None
@@ -145,10 +150,12 @@ class GalaxyPlan:
 
         if out_extra is None:
             return None
-        plans.add_extras(out_extra, extras, {
+        extras = {
+            i: self._grid.on_voxels(extra) for i, extra in extras.items()}
+        plans.add_extras(out_extra, extras, self._grid.on_voxels({
             name: driver.mem_copy_d2h(total)
             for name, total in dict(bdata=bdata, obdata=obdata).items()
-            if total is not None})
+            if total is not None}), self._grid.zero)
         light = 0.0 if self._smoothing is None \
             else plans.light_resolution(values, extras, self._smoothing)
         return LineResolution(0.0, 0.0, light)

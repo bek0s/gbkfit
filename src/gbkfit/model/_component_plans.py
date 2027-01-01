@@ -13,13 +13,13 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.driver import DeviceArray, Driver
-from gbkfit.grid import Grid, GridData
+from gbkfit.driver import DeviceArray
+from gbkfit.grid import GridData
 from gbkfit.params import ParamValues
 from .components.base import Bounded
+from .components.depth import DepthAxis
 from .components.plan import (
-    Absorbing, DepthAxis, NativeGrid, OpacityCubes, PixelPoint, SceneTarget,
-    Truncated)
+    Absorbing, NativeGrid, OpacityCubes, PixelPoint, SceneTarget, Truncated)
 from .components.stage import ComponentState
 from .extras import Extras
 
@@ -186,8 +186,6 @@ class ComponentPlans:
         The driver.
     dtype : np.dtype
         The floating type.
-    native_grid : NativeGrid
-        The grid of the native evaluation functions.
     emitters : tuple of int
         The indices of the emitters.
     absorbers : tuple of int
@@ -234,10 +232,6 @@ class ComponentPlans:
         self._depth = depth
         self.driver = driver
         self.dtype = target.dtype
-        self.native_grid = native_grid(
-            driver, target.dtype, grid, spectral, depth)
-        # Where the voxels of the extra outputs are among the planes
-        self._voxels = slice(None) if depth is None else depth.voxels()
         self.emitters = tuple(emitters)
         self.absorbers = absorbers
         self.ratios = cubes.ratios
@@ -364,10 +358,8 @@ class ComponentPlans:
             extra = extras.get(i, {})
             if 'vdata' not in extra or 'ddata' not in extra:
                 continue
-            j, v, s = (
-                extra[key][self._voxels]
-                for key in ('bdata', 'vdata', 'ddata'))
-            j = np.abs(j)
+            j = np.abs(extra['bdata'])
+            v, s = extra['vdata'], extra['ddata']
             scale = np.abs(self.plans[i].line_values(values[i])[:, 1]).max()
             bright = j >= _BRIGHT * j.max(initial=0)
             with np.errstate(divide='ignore', invalid='ignore'):
@@ -383,7 +375,7 @@ class ComponentPlans:
             out_extra: Extras,
             extras: dict[int, dict[str, Any]],
             totals: dict[str, np.ndarray],
-            depth_zero: float | None = None
+            depth_zero: float | None
     ) -> None:
         """
         Add the extra outputs of each component (extras, by index: e.g.
@@ -394,9 +386,8 @@ class ComponentPlans:
         output): the given ones (of the light of several emitters), the
         optical depth at V of the absorbers ('total_odata') and the
         velocity as a vector of the emitters that move, weighted by
-        their brightness ('total_vxdata' ...); with the given position
-        of the first voxel of the depth axis, if not that of the axis
-        (see extra).
+        their brightness ('total_vxdata' ...); on voxels from the given
+        position along the line of sight on, if any (see extra).
         """
         components = self._galaxy.components()
         for index, extra in extras.items():
@@ -423,28 +414,25 @@ class ComponentPlans:
     def extra(
             self,
             data: np.ndarray,
-            depth_zero: float | None = None,
+            depth_zero: float | None,
             unit: gbkfit.units.AnyUnit | None = None
     ) -> GridData:
         """
         Return an extra output on the grid: an image without a depth
         axis, a cube with one (along the line of sight, from z = 0 at
         the plane of the galaxy), whose first voxel is at the given
-        position (arcsec; by default, that of the depth axis; it differs
-        for the galaxies that a march evaluates together,
-        see TransferPlan).
+        position (arcsec; see GalaxyGrid).
         """
         grid = self._grid
-        if self._depth is None:
+        if depth_zero is None:
             return GridData(
                 data.reshape(data.shape[-2:]), grid.coords, None, unit)
-        depth = self._depth
-        zero = depth.zero if depth_zero is None else depth_zero
+        step = self._depth.step
         coords = grid.coords._replace(
-            step=tuple(grid.coords.step) + (depth.step,),
-            rpix=tuple(grid.coords.rpix) + (-zero / depth.step,),
+            step=tuple(grid.coords.step) + (step,),
+            rpix=tuple(grid.coords.rpix) + (-depth_zero / step,),
             rval=tuple(grid.coords.rval) + (0.0,), spectral=None)
-        return GridData(data[self._voxels], coords, None, unit)
+        return GridData(data, coords, None, unit)
 
     def output_extra(
             self, data: np.ndarray, unit: gbkfit.units.AnyUnit | None = None
@@ -462,36 +450,3 @@ class ComponentPlans:
             rpix=tuple(coords.rpix) + tuple(spectral.rpix),
             rval=tuple(coords.rval) + tuple(spectral.rval),
             spectral=spectral.spectral), 2, unit)
-
-
-def native_grid(
-        driver: Driver,
-        dtype: np.dtype,
-        grid: Grid,
-        spectral: Grid,
-        depth: DepthAxis | None
-) -> NativeGrid:
-    """
-    Return the grid of the native evaluation functions: the x and y axes
-    of the grid, the depth axis (size 1 and step 0 without one) and the
-    spectral axis; the planes of a depth axis that goes on beyond its
-    voxels are on the driver too, in the given floating type.
-    """
-    if depth is None:
-        depth = DepthAxis(1, 0, 0)
-    native = NativeGrid(
-        spat_size=tuple(grid.size[:2]) + (depth.nplanes(),),
-        spat_step=tuple(grid.coords.step[:2]) + (depth.step,),
-        spat_zero=tuple(grid.zero()[:2]) + (depth.zero,),
-        spat_rota=grid.coords.rota,
-        slab_zero=0,
-        spec_size=spectral.size[0],
-        spec_step=spectral.coords.step[0],
-        spec_zero=spectral.zero()[0])
-    if depth.ends:
-        planes = depth.planes()
-        native |= dict(
-            points_z=driver.mem_copy_h2d(planes.positions.astype(dtype)),
-            depths=driver.mem_copy_h2d(planes.lengths.astype(dtype)),
-            planes=planes)
-    return native

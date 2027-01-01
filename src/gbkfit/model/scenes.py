@@ -31,8 +31,9 @@ from ._transfer import (
     check_emitters, warn_resolution)
 from .components import DataUnit
 from .components.base import Bounded, ExtentCut, Fading, FrameParams
+from .components.depth import DepthAxis, most_planes
 from .components.plan import (
-    PIXEL_CENTRES, DepthAxis, PixelPoint, SceneTarget, pixel_points)
+    PIXEL_CENTRES, PixelPoint, SceneTarget, pixel_points)
 from .components.stage import ComponentState
 from .components.tracers import LosvdTracer, View
 from .extras import Extras
@@ -384,6 +385,18 @@ class Scene:
             max((component.light_reach() for component in components
                  if isinstance(component, Fading)), default=0.0)
             for components in self._drawn())
+
+    def depth_planes(self, axes: Sequence[DepthAxis]) -> int:
+        """
+        Return the most planes that it is evaluated on at once, with the
+        given depth axes (one, or by radiative transfer, that of each
+        galaxy; see DepthLine); 0 without: e.g. to estimate its memory.
+        """
+        lines = [[axis] for axis in axes]
+        if self.evaluation() is SceneEvaluation.TRANSFER:
+            lines = [
+                [axes[g] for g in unit.galaxies] for unit in self._order]
+        return max(map(most_planes, lines), default=0)
 
     def extent_cuts(
             self, params: ParamValues

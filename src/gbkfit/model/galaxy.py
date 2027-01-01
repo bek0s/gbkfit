@@ -27,7 +27,8 @@ from ._links import MassLinks, followed_densities, link
 from ._needs import check_given, galaxy_gives
 from .components import component_parser
 from .components.base import Component, Followable, FrameParams
-from .components.plan import DepthAxis, OpacityCubes, SceneTarget
+from .components.depth import DepthAxis
+from .components.plan import OpacityCubes, SceneTarget
 from .distance import Distance, distance_parser
 from .geometries import Turn, plane_frame
 from .gravity import Gravity, GravityNewton, gravity_parser

@@ -13,10 +13,12 @@ import astropy.units
 import numpy as np
 
 from gbkfit.driver import DeviceArray
-from gbkfit.params import ModelEvaluationError, ParamValues
+from gbkfit.params import ParamValues
 from ._component_plans import ComponentPlans
+from ._grids import GalaxyGrid, LineGrids
+from .components.depth import DepthAxis
 from .components.plan import (
-    DepthAxis, NativeGrid, OpacityCubes, PixelPoint, SceneTarget)
+    NativeGrid, OpacityCubes, PixelPoint, SceneTarget)
 from .components.stage import ComponentState
 from .extras import Extras
 
@@ -115,18 +117,13 @@ class TransferPlan:
     of them, and adds their own, for the galaxies behind them
     (see evaluate).
 
-    One galaxy is evaluated on its own depth axis. Several (that can
-    pass through each other, e.g. a merger) are evaluated together, each
-    at its position along the line of sight (see evaluate), on one depth
-    axis as long as the voxels of theirs together (without their ends,
-    see DepthAxis), so that the opacity of each dims the light of the
-    others voxel by voxel. The stretch between the
-    depth axes of galaxies that do not overlap is left out: it is empty,
-    so the march gives the same light without it. It is left out in
-    whole voxels, and the voxels keep the depths they have on the axis
-    of the first galaxy: they sample each galaxy as they do apart.
+    The galaxies (one, or several that can pass through each other, e.g.
+    a merger) are evaluated together, each at its position along the
+    line of sight (see evaluate), on the planes of the line of sight
+    through all of them (see DepthLine), so that the opacity of each
+    dims the light of the others plane by plane.
 
-    It evaluates the depth axis in slabs of planes, one after the other,
+    It evaluates these planes in slabs, one after the other,
     to bound its memory: the absorbers and the volumes (e.g. thick
     disks) on the planes of each slab (the clouds of a Monte Carlo disk
     are drawn again for each, the same ones), the layers (e.g. thin
@@ -154,18 +151,14 @@ class TransferPlan:
         check_emitters(sum(len(member.emitters) for member in members))
         driver, dtype = target.driver, target.dtype
         data_unit = target.data_unit
-        # The depth axis: that of the galaxy, or of several, as long as
-        # the voxels of theirs together and a margin of 2 each (see
-        # _placement)
-        depth = members[0].depth
-        if len(members) > 1:
-            depth = depth._replace(ends=(), size=sum(
-                member.depth.size + 2 for member in members))
         self._members = tuple(members)
-        self._depth = depth
+        self._grids = LineGrids(
+            driver, dtype, target.spatial, target.spectral,
+            [member.depth for member in members])
         self._plans = tuple(
             ComponentPlans(
-                member.galaxy, target, depth, member.emitters, member.cubes)
+                member.galaxy, target, member.depth, member.emitters,
+                member.cubes)
             for member in members)
         self._driver = driver
         self._dtype = dtype
@@ -176,12 +169,13 @@ class TransferPlan:
         self._smoothing = target.smoothing
         # That of every galaxy: the cubes hold the dust of the scene
         self._ncubes = self._plans[0].ncubes
-        native_grid = self._plans[0].native_grid
-        # The slabs: their first plane and their number of planes
-        nz = native_grid['spat_size'][2]
-        size = nz if slab is None else min(slab, nz)
-        self._slabs = [(z0, min(size, nz - z0)) for z0 in range(0, nz, size)]
-        slab_grid = _slab_grid(native_grid, 0, size)
+        # The most planes of a slab, and the grid of one of as many (the
+        # line of sight has more or fewer planes at each evaluation, as
+        # the galaxies move along it)
+        nplanes = self._grids.nplanes
+        self._slab = nplanes if slab is None else min(slab, nplanes)
+        slab_grid = _slab_grid(
+            self._grids.at([0.0] * len(members))[0].native, 0, self._slab)
         # The emitters of the galaxies, by the index of their galaxy and
         # their own
         self._keys = tuple(
@@ -201,15 +195,13 @@ class TransferPlan:
             key: slice(end - n, end)
             for key, n, end in zip(self._keys, nrows, ends)}
         self._lines = driver.mem_alloc_s((sum(nrows), 3), dtype)
-        # The fields of each emitter: of the whole grid for a layer, of
+        # The fields of each emitter: of the spaxels for a layer, of
         # the planes of a slab for a volume (flat, so that the fields of
-        # the last slab, which can have fewer planes, are its first
-        # values)
+        # a slab of fewer planes are its first values)
         self._layouts = {
             key: self._plan(key).fields_layout() for key in self._keys}
         self._fields = {
-            key: driver.mem_alloc_d(math.prod(layout.shape(
-                native_grid if layout.layer else slab_grid)), dtype)
+            key: driver.mem_alloc_d(math.prod(layout.shape(slab_grid)), dtype)
             for key, layout in self._layouts.items()}
         # The ratios of the cubes of opacity of the rows of each
         # emitter: their host arrays, which change in place at each
@@ -229,17 +221,6 @@ class TransferPlan:
         if self.has_dust():
             self._odata = driver.mem_alloc_d(
                 self._ncubes * math.prod(slab_grid['spat_size']), dtype)
-        # The emitters of the march of slabs of each size: with the line
-        # opacity of their fields, without dust, and with dust if the
-        # observation has dust (see evaluate); and without opacity, for
-        # the light that no opacity dims (an extra output)
-        kinds = [(False, True), (False, False)] \
-            + ([(True, True)] if self._ncubes else [])
-        self._emitters = {
-            (slab_size, dust, line_opacity):
-                self._native_emitters(slab_size, dust, line_opacity)
-            for slab_size in {slab_size for _, slab_size in self._slabs}
-            for dust, line_opacity in kinds}
         self._transfer = driver.native_class('Transfer', dtype)()
 
     def has_dust(self) -> bool:
@@ -316,7 +297,13 @@ class TransferPlan:
             (see LineResolution); None otherwise.
         """
         driver = self._driver
-        grids = self._grids(positions)
+        if positions is None:
+            positions = [0.0] * len(self._members)
+        galaxy_grids = self._grids.at(positions)
+        grids = [grid.native for grid in galaxy_grids]
+        nz = grids[0]['spat_size'][2]
+        slabs = [
+            (z0, min(self._slab, nz - z0)) for z0 in range(0, nz, self._slab)]
         values = [
             plans.params(galaxy_params)
             for plans, galaxy_params in zip(self._plans, params)]
@@ -352,7 +339,7 @@ class TransferPlan:
                     grids[0]['spec_step'] / subchannels,
                     grids[0]['spat_size'][1::-1])
 
-        for z0, size in self._slabs:
+        for z0, size in slabs:
             slab_grids = [_slab_grid(grid, z0, size) for grid in grids]
             slab_extras = [{} for _ in self._plans] if with_extras else None
             odata = self._write_opacity(
@@ -362,18 +349,20 @@ class TransferPlan:
             if resolution is not None:
                 self._track_resolution(resolution, slab_grids)
             self._march(
-                slab_grids[0], image, self._emitters[size, dust, True],
+                slab_grids[0], nz, image,
+                self._native_emitters(slab_grids[0], dust, True),
                 subchannels, odata, opacity_front, tau, out)
             if with_extras:
                 self._march(
-                    slab_grids[0], image, self._emitters[size, False, False],
+                    slab_grids[0], nz, image,
+                    self._native_emitters(slab_grids[0], False, False),
                     1, None, None, None, unabsorbed)
                 extras_by_slab.append(slab_extras)
 
         if not with_extras:
             return None
         light = self._add_galaxy_extras(
-            out_extra, extras, extras_by_slab, values, grids)
+            out_extra, extras, extras_by_slab, values, galaxy_grids)
         line_tau = None if tau_front is None \
             else driver.mem_copy_d2h(tau) - tau_front
         self._add_march_extras(
@@ -385,28 +374,10 @@ class TransferPlan:
                 line_tau.max(axis=0) >= _THIN_TAU)
         return LineResolution(spectral, depth, light)
 
-    def _grids(self, positions: Sequence[float] | None) -> list[NativeGrid]:
-        """
-        Return the native grid of each galaxy at the given positions
-        (see evaluate): the grid of its depth axis, in the frame of the
-        galaxy (that is, centred on its plane; see _placement).
-        """
-        grid = self._plans[0].native_grid
-        if len(self._members) == 1:
-            return [grid]
-        if positions is None:
-            positions = [0.0] * len(self._members)
-        zero, placed = _placement(
-            positions, [member.depth for member in self._members],
-            self._depth.size)
-        x0, y0, _ = grid['spat_zero']
-        return [
-            grid | dict(spat_zero=(x0, y0, zero - position))
-            for position in placed]
-
     def _march(
             self,
             slab_grid: NativeGrid,
+            nplanes: int,
             image: bool,
             emitters: list[Any],
             subchannels: int,
@@ -416,17 +387,17 @@ class TransferPlan:
             out: DeviceArray
     ) -> None:
         """
-        March through the planes of a slab, adding the light of the
+        March through a slab of the given number of planes of the line
+        of sight, adding the light of the
         given native emitters to the image or the spectral cube out
         (see the native Transfer.march).
         """
-        grid = self._plans[0].native_grid
         self._transfer.march(
             emitters=emitters, spat_size=slab_grid['spat_size'],
-            slab_zero=slab_grid['slab_zero'],
-            depth_size=grid['spat_size'][2], image=image,
-            spec_size=grid['spec_size'], spec_step=grid['spec_step'],
-            spec_zero=grid['spec_zero'], subchannels=subchannels,
+            slab_zero=slab_grid['slab_zero'], depth_size=nplanes,
+            image=image, spec_size=slab_grid['spec_size'],
+            spec_step=slab_grid['spec_step'],
+            spec_zero=slab_grid['spec_zero'], subchannels=subchannels,
             opacity=opacity, opacity_front=opacity_front, tau=tau, out=out)
 
     def _write_lines(self, values: list[dict[int, ParamValues]]) -> None:
@@ -509,13 +480,14 @@ class TransferPlan:
             extras: list[dict[int, dict[str, Any]]],
             extras_by_slab: list[list[dict[int, dict[str, Any]]]],
             values: list[dict[int, ParamValues]],
-            grids: list[NativeGrid]
+            grids: list[GalaxyGrid]
     ) -> float:
         """
         Add the extra outputs of each galaxy to its item of out_extra
         (see evaluate): those of its layers (extras), and those of its
-        volumes and absorbers of each slab, joined along the depth axis.
-        Return how finely the depth axis resolves the light of the
+        volumes and absorbers of each slab, joined along the line of
+        sight: on the voxels of the galaxy. Return how finely these
+        resolve the light of the
         galaxies, the worst of them (see LineResolution).
         """
         light = 0.0
@@ -525,13 +497,16 @@ class TransferPlan:
                 extras[m].setdefault(i, {}).update({
                     name: np.concatenate([slab[i][name] for slab in slabs])
                     for name in first})
+            extras[m] = {
+                i: grids[m].on_voxels(extra)
+                for i, extra in extras[m].items()}
             brightness = [
                 extras[m][i]['bdata'] for i in plans.emitters
                 if 'bdata' in extras[m].get(i, {})]
             plans.add_extras(
                 out_extra[m], extras[m],
                 dict(bdata=sum(brightness)) if len(brightness) > 1 else {},
-                grids[m]['spat_zero'][2])
+                grids[m].zero)
             if self._smoothing is not None:
                 light = max(light, plans.light_resolution(
                     values[m], extras[m], self._smoothing))
@@ -595,15 +570,13 @@ class TransferPlan:
             extras[m].setdefault(i, {}).update(extra)
 
     def _native_emitters(
-            self, size: int, dust: bool, line_opacity: bool
+            self, slab_grid: NativeGrid, dust: bool, line_opacity: bool
     ) -> list[Any]:
         """
-        Return the native emitters of the march of a slab of the given
-        number of planes: their fields, lines and, with dust, ratios;
-        with line_opacity, those with line opacity have it.
+        Return the native emitters of the march of a slab: their fields,
+        lines and, with dust, ratios; with line_opacity, those with line
+        opacity have it.
         """
-        native_grid = self._plans[0].native_grid
-        slab_grid = _slab_grid(native_grid, 0, size)
         emitter_class = self._driver.native_class(
             'TransferEmitter', self._dtype)
         emitters = []
@@ -612,8 +585,7 @@ class TransferPlan:
             emitters.append(emitter_class(
                 layer=layout.layer,
                 line_opacity=line_opacity and layout.line_opacity,
-                fields=_view(self._fields[key], layout.shape(
-                    native_grid if layout.layer else slab_grid)),
+                fields=_view(self._fields[key], layout.shape(slab_grid)),
                 lines=self._lines[1][self._rows[key]],
                 opacity_ratios=self._ratios[key] if dust else None))
         return emitters
@@ -695,49 +667,6 @@ def check_emitters(count: int) -> None:
         raise ValueError(
             f"radiative transfer takes at most {_MAX_EMITTERS} components "
             f"that emit; there are {count}")
-
-
-def _placement(
-        positions: Sequence[float], axes: Sequence[DepthAxis], size: int
-) -> tuple[float, list[float]]:
-    """
-    Return where galaxies at the given positions along the line of sight
-    (arcsec), each held by its own depth axis (centred on its plane), go
-    on one depth axis of the given number of voxels (of their step): the
-    position of its first voxel, and that of each galaxy. The stretches
-    between the axes of galaxies that do not overlap are left out, in
-    whole voxels, and the voxels have the depths that they have on the
-    axis of the first galaxy (so they sample each galaxy as they do on
-    its own axis, up to the separations of the galaxies).
-    """
-    step = axes[0].step
-    placed = [float(position) for position in positions]
-    # The depths of the first and the last voxel of each axis, in the
-    # frame of its galaxy
-    lows = [axis.zero for axis in axes]
-    highs = [axis.zero + (axis.size - 1) * step for axis in axes]
-    # In the order of their first voxels, each galaxy moves forward by
-    # the stretches left out in front of it: those that no galaxy before
-    # it reaches (a large galaxy can span the gap between smaller ones
-    # in front of its centre)
-    cut = 0.0
-    end = -math.inf
-    for g in sorted(range(len(placed)), key=lambda g: placed[g] + lows[g]):
-        placed[g] -= cut
-        gap = placed[g] + lows[g] - (end + step)
-        if math.isfinite(gap) and gap >= step:
-            stretch = math.floor(gap / step) * step
-            placed[g] -= stretch
-            cut += stretch
-        end = max(end, placed[g] + highs[g])
-    start = min(p + low for p, low in zip(placed, lows))
-    first = placed[0] + lows[0]
-    zero = first - math.ceil((first - start) / step - 1e-9) * step
-    if zero + (size - 1) * step < end - 1e-9 * step:
-        raise ModelEvaluationError(
-            f"the galaxies take {(end - zero) / step + 1:g} voxels of a "
-            f"depth axis of {size}")
-    return zero, placed
 
 
 class _ResolutionTracker:
