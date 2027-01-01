@@ -391,7 +391,7 @@ def _radial_weights(knots_key: bytes, degree: int) -> np.ndarray:
     its panels).
     """
     panels = Panels.from_knots(from_key(knots_key), degree)
-    a, w, basis = panels.far_quadrature(np.ones(len(panels.lo), dtype=bool))
+    a, w, basis = panels.far_quadrature(np.arange(len(panels.lo)))
     powers = a[..., None] ** (FAR_POWERS + 1)
     weights = np.zeros((panels.size, len(_FAR_ORDERS)))
     np.add.at(

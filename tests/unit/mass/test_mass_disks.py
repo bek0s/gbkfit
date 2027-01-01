@@ -535,6 +535,19 @@ def test_the_weights_of_a_disk_do_not_depend_on_the_threads():
         np.testing.assert_array_equal(weights(1), weights(4))
 
 
+@pytest.mark.parametrize('axis', ['R', 'z'])
+def test_the_weights_of_a_disk_do_not_depend_on_the_blocks_of_panels(
+        monkeypatch, axis):
+    geometry = _rings.Geometry.from_knots(
+        np.linspace(0, 10, 21), np.linspace(0, 12, 7), 2)
+
+    def weights(panels):
+        monkeypatch.setattr(_rings, '_FAR_PANELS', panels)
+        return _disk_forces.sheet_weights.__wrapped__(
+            geometry.knots_key, geometry.radii_key, 2, axis).weights
+    np.testing.assert_array_equal(weights(3), weights(1000))
+
+
 def test_the_weights_of_disks_are_cached_by_their_bytes():
     # The cache is bounded by the bytes of its entries, so that each of
     # them must count those it holds

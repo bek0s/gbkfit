@@ -42,6 +42,11 @@ _FAR_X, _FAR_W = np.polynomial.legendre.leggauss(16)
 _NEAR_T, _NEAR_W = _quadrature.panel_nodes(
     np.concatenate(([0], np.geomspace(1e-12, 1, 30))), 10)
 
+# The most far panels that are integrated at once. The kernels at the
+# points of all panels and at all heights would take over 100 MB for
+# each radius of a disk of many rings, and the radii are in threads.
+_FAR_PANELS = 32
+
 # The edges of the panels of the heights of thick disks
 # (see HeightGrid), in units of the outer radius of the disk: of
 # geometric widths from 1e-9 to 10
@@ -233,14 +238,16 @@ class Panels:
         return distance <= self.hi - self.lo
 
     def far_quadrature(
-            self, far: np.ndarray
+            self, panels: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
-        Return the quadrature points of the given far panels and their
-        weights (arrays of shape (panels, points)), and the polynomials
-        of the panels at them (an array of shape (points, degree + 1)).
+        Return the quadrature points of far panels, given by their
+        indices, and their weights (arrays of shape (panels, points)),
+        and the polynomials of the panels at them (an array of shape
+        (points, degree + 1)).
         """
-        lo, width = self.lo[far, None], (self.hi - self.lo)[far, None]
+        lo = self.lo[panels, None]
+        width = self.hi[panels, None] - lo
         return (lo + (_FAR_X + 1) / 2 * width, _FAR_W / 2 * width,
                 _lagrange(self.nodes, _FAR_X))
 
@@ -284,23 +291,36 @@ class Panels:
         (points,) + T for a kernel of trailing axes T (e.g. heights).
         """
         near = self.near(R)
-        a, w, basis = self.far_quadrature(~near)
-        values = kernel(a, a - R)
-        trailing = (1,) * (values.ndim - 2)
-        if pole:
-            values = values + (pole / (a - R)).reshape(a.shape + trailing)
-        out = np.zeros((self.size,) + values.shape[2:])
-        np.add.at(out, self.indices[~near],
-                  np.einsum('pn...,pn,nq->pq...', values, w, basis))
+        far = np.flatnonzero(~near)
+        # At least one block: an empty one has the trailing axes too
+        rows = np.concatenate([
+            self._far_rows(panels, R, kernel, pole)
+            for panels in np.array_split(far, len(far) // _FAR_PANELS + 1)])
+        out = np.zeros((self.size,) + rows.shape[2:])
+        np.add.at(out, self.indices[far], rows)
         for panel in np.flatnonzero(near):
             pieces = self.near_quadrature(panel, R)
             row = sum(np.einsum('n...,n,nq->q...', kernel(a, d), w, basis)
                       for a, d, w, basis in pieces)
             if pole:
                 pv = self._principal_value(panel, R, pieces)
-                row = row + pole * pv.reshape(pv.shape + trailing)
+                row = row + pole * _with_axes(pv, row.ndim)
             out[self.indices[panel]] += row
         return out
+
+    def _far_rows(
+            self, panels: np.ndarray, R: float, kernel: Kernel, pole: float
+    ) -> np.ndarray:
+        """
+        Return the weights of the integral of a kernel and a pole at R
+        (see integral) over each of the given panels, which are far from
+        R: an array of shape (panels, degree + 1) + T.
+        """
+        a, w, basis = self.far_quadrature(panels)
+        values = kernel(a, a - R)
+        if pole:
+            values = values + _with_axes(pole / (a - R), values.ndim)
+        return np.einsum('pn...,pn,nq->pq...', values, w, basis)
 
     def _principal_value(
             self,
@@ -323,6 +343,11 @@ class Panels:
         if lo < R <= hi:
             weights -= at_R * np.log(R - lo)
         return weights
+
+
+def _with_axes(values: np.ndarray, ndim: int) -> np.ndarray:
+    """Return an array with axes of 1 added at its end, up to ndim."""
+    return values.reshape(values.shape + (1,) * (ndim - values.ndim))
 
 
 def _gauss_lobatto(n: int) -> np.ndarray:
