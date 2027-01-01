@@ -21,6 +21,7 @@ from .likelihoods import Likelihoods, _observation_named
 
 
 __all__ = [
+    'SolveProblem',
     'check_solves',
     'solvable'
 ]
@@ -31,6 +32,16 @@ __all__ = [
 # any other
 _NO_DATA = "no observation with data takes it"
 _NOT_LINEAR = "the model is not linear in it"
+
+
+class SolveProblem(NamedTuple):
+    """
+    A problem of the solves of elements of parameters
+    (see check_solves): the name of the parameter to change (None for
+    elements of no parameter), and its message.
+    """
+    param: str | None
+    message: str
 
 
 class AdditiveElements(NamedTuple):
@@ -124,7 +135,7 @@ def check_solves(
         group: ObservationGroup,
         likelihoods: Likelihoods,
         solves: Mapping[str, Solve]
-) -> list[str]:
+) -> list[SolveProblem]:
     """
     Return the problems of the solves of elements of parameters of a
     group of observations and of their likelihoods: those an objective
@@ -154,7 +165,7 @@ def check_solves(
 
     Returns
     -------
-    list of str
+    list of SolveProblem
         The problems; none if an objective can solve them.
     """
     return _solved(group, likelihoods, solves)[1]
@@ -187,7 +198,7 @@ def solved_elements(
     """
     solved, problems = _solved(group, likelihoods, solves)
     if problems:
-        raise ValueError('; '.join(problems))
+        raise ValueError('; '.join(message for _, message in problems))
     return solved
 
 
@@ -195,7 +206,7 @@ def _solved(
         group: ObservationGroup,
         likelihoods: Likelihoods,
         solves: Mapping[str, Solve]
-) -> tuple[SolvedElements, list[str]]:
+) -> tuple[SolvedElements, list[SolveProblem]]:
     """
     Return the solved elements by form (see solved_elements) and the
     problems of the solves (see check_solves); the elements are those an
@@ -236,7 +247,7 @@ def _element_problems(
         answers: Mapping[str, Linearity],
         indices: Mapping[str, list[int | None]],
         solves: Mapping[str, Solve]
-) -> list[str]:
+) -> list[SolveProblem]:
     """
     Return the problems of the solved elements on their own: those of no
     parameter, and of parameters that cannot be solved (see _answers).
@@ -245,11 +256,12 @@ def _element_problems(
     if unknown := sorted(set(solves) - {
             element_name(param, index)
             for param, values in indices.items() for index in values}):
-        problems.append(f"these elements are not parameters: {unknown}")
+        problems.append(SolveProblem(
+            None, f"these elements are not parameters: {unknown}"))
     for param in indices:
         if isinstance(reason := answers[param], str):
-            problems.append(
-                f"{param} cannot be solved: {reason}; fit it instead")
+            problems.append(SolveProblem(
+                param, f"{param} cannot be solved: {reason}; fit it instead"))
     return problems
 
 
@@ -357,7 +369,9 @@ def _additive(
     return result
 
 
-def _additive_problems(additive: Sequence[AdditiveElements]) -> list[str]:
+def _additive_problems(
+        additive: Sequence[AdditiveElements]
+) -> list[SolveProblem]:
     """
     Return the problems of the elements that are solved together
     (see check_together).
@@ -369,8 +383,10 @@ def _additive_problems(additive: Sequence[AdditiveElements]) -> list[str]:
                 [solve for solve, _ in elements.runs],
                 [count for _, count in elements.runs])
         except ValueError as error:
-            params = dict.fromkeys(param for param, _ in elements.elements)
-            problems.append(f"{', '.join(params)}: {error}")
+            params = list(
+                dict.fromkeys(param for param, _ in elements.elements))
+            problems.append(SolveProblem(
+                params[0], f"{', '.join(params)}: {error}"))
     return problems
 
 
@@ -380,7 +396,7 @@ def _orbits(
         answers: Mapping[str, Linearity],
         taking: Mapping[str, Mapping[int, Linearity]],
         solves: Mapping[str, Solve]
-) -> tuple[list[OrbitElements], list[str]]:
+) -> tuple[list[OrbitElements], list[SolveProblem]]:
     """
     Return the solved weights of the orbits of each spheroid
     (see OrbitElements), and the problems of those that are not all
@@ -392,14 +408,16 @@ def _orbits(
             continue
         elements = tuple(element_names(param, range(pdescs[param].size())))
         if not all(element in solves for element in elements):
-            problems.append(
+            problems.append(SolveProblem(
+                param,
                 f"the weights of the orbits {param!r} are solved to fit the "
                 f"data: give them a solve, e.g. {param}: {{solve: {{type: "
-                f"gauss, mean: 1, std: 1, min: 0, likelihood: profiled}}}}")
+                f"gauss, mean: 1, std: 1, min: 0, likelihood: profiled}}}}"))
         elif any(solves[e] != solves[elements[0]] for e in elements):
-            problems.append(
+            problems.append(SolveProblem(
+                param,
                 f"the weights of the orbits {param!r} must all have the "
-                f"same solve")
+                f"same solve"))
         else:
             orbits.append(OrbitElements(
                 *_component_of(group, param), tuple(sorted(taking[param])),
@@ -413,7 +431,7 @@ def _scales(
         taking: Mapping[str, Mapping[int, Linearity]],
         indices: Mapping[str, list[int | None]],
         solves: Mapping[str, Solve]
-) -> tuple[list[ScaleElements], list[str]]:
+) -> tuple[list[ScaleElements], list[SolveProblem]]:
     """
     Return the solved elements of the flux scale of each observation
     (see ScaleElements), those of each solve apart, and a problem for
@@ -430,9 +448,10 @@ def _scales(
         for other in indices:
             if (other != param and not isinstance(answers[other], str)
                     and i in taking[other]):
-                problems.append(
+                problems.append(SolveProblem(
+                    other,
                     f"{other} cannot be solved with the solved flux scale "
-                    f"of {which} ({param}): the model is not linear in both")
+                    f"of {which} ({param}): the model is not linear in both"))
         of_solve: dict[int, tuple[Solve, list[int | None]]] = {}
         for index in indices[param]:
             solve = solves[element_name(param, index)]

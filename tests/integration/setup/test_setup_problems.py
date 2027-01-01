@@ -189,8 +189,8 @@ def test_stars_without_a_solution_are_warned_of(tmp_path, caplog):
 
 
 def test_the_solves_are_checked_before_any_plan(tmp_path):
-    # Describe gives the problems of the solved elements at the
-    # parameters, as the objective would raise them; without data there
+    # Describe gives the problems of the solved elements at their
+    # parameter, as the objective would raise them; without data there
     # is no objective, and nothing to check, but in a setup of mock
     # data, whose fits compare every observation (they were skipped)
     properties = PARAMS['properties'] | dict(
@@ -202,7 +202,7 @@ def test_the_solves_are_checked_before_any_plan(tmp_path):
         observations=[imaged()], datasets=[data],
         params=dict(properties=properties))
     (problem,) = gbkfit.describe(config).problems
-    assert problem.path == ['params']
+    assert problem.path == ['params', 'properties', 'rpt_a']
     assert problem.message == (
         "rpt_a cannot be solved: the model is not linear in it; fit it "
         "instead")

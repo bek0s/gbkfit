@@ -21,7 +21,8 @@ import scipy.special
 from pydantic import FiniteFloat
 
 from gbkfit.config import (
-    Choices, FinitePositive, TypedParser, TypedSerializable, check_options)
+    Choices, FinitePositive, InputError, TypedParser, TypedSerializable,
+    check_options)
 from .errors import ModelEvaluationError
 
 
@@ -332,9 +333,9 @@ class SolveGauss(Solve):
     ):
         check_options(SolveGauss.__init__, locals())
         if (std is None) == (std_aicp is None):
-            raise ValueError(
+            raise InputError(
                 "a Gaussian solve has exactly one of std and std_aicp (a "
-                "range of the standard deviation chosen by AICp)")
+                "range of the standard deviation chosen by AICp)", ['std'])
         if std_aicp is not None:
             if not (len(std_aicp) == 2
                     and all(math.isfinite(s) and s > 0 for s in std_aicp)

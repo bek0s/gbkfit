@@ -551,10 +551,15 @@ def _load_sections(
     # observations compared checks them, but before any plan;
     # see check_solves
     if likelihoods.compared():
+        # The key of each parameter, its name or that of its elements
+        keys = {
+            key.split('[', 1)[0].strip(): key for key in params.elements()}
         with config_path('params'):
             raise_all(
-                [ConfigError(problem) for problem in check_solves(
-                    group, likelihoods, params.solves())],
+                [ConfigError(message, (
+                    ('properties', keys[param]) if param in keys else ()))
+                 for param, message in check_solves(
+                     group, likelihoods, params.solves())],
                 "problems of the solved elements")
     fitter = sections.fitter = _load_fitter(cfg)
     if fitter is not None:

@@ -235,11 +235,13 @@ def test_what_can_be_solved_is_known_without_devices():
         'core_i0[0]': solve, 'obs_flux_scale': solve, 'core_xpos': solve,
         'nothing': solve})
     assert problems == [
-        "these elements are not parameters: ['nothing']",
-        "core_xpos cannot be solved: the model is not linear in it; fit it "
-        "instead",
-        "core_i0 cannot be solved with the solved flux scale of observation "
-        "'obs' (obs_flux_scale): the model is not linear in both"]
+        (None, "these elements are not parameters: ['nothing']"),
+        ('core_xpos',
+         "core_xpos cannot be solved: the model is not linear in it; fit it "
+         "instead"),
+        ('core_i0',
+         "core_i0 cannot be solved with the solved flux scale of observation "
+         "'obs' (obs_flux_scale): the model is not linear in both")]
     assert check_solves(group, likelihoods, {'envelope_ie': solve}) == []
 
 
