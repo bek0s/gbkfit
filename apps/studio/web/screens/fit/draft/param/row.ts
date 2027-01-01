@@ -8,8 +8,8 @@ import type { FreeOptions } from '@/features/options/fitterOptions';
 import type { Options, Path } from '@/shared/lib/options';
 
 export interface FitRowProps {
-  // `solve` says how the data can give the parameter, as for a flux scale. Null if they cannot. A
-  // relative step of the parameter is a fraction of `step_scale`.
+  // `solve` says how the data can give the parameter, e.g. a brightness or a flux scale. Null if
+  // they cannot. A relative step of the parameter is a fraction of `step_scale`.
   param: Param & { solve: Options | null; step_scale: number | null };
   setting: Setting;
   property: unknown;
@@ -41,7 +41,7 @@ export interface FitRowProps {
   // Whether the user is typing the first expression of the parameter
   isTying: boolean;
   onTying: (isTying: boolean) => void;
-  // Has a flux scale solved from the data, or gives it a value of its own
+  // Has the parameter solved from the data, or gives it a value of its own
   onSolved: (isSolved: boolean) => void;
 }
 

@@ -12247,7 +12247,12 @@
                 "type": "null"
               }
             ],
-            "description": "The property `solve` with which a fit solves the parameter from the\ndata; null if the parameter cannot be solved."
+            "description": "The property `solve` to start from, with which a fit solves the\nparameter from the data; null if the parameter cannot be solved."
+          },
+          "is_solved_by_default": {
+            "type": "boolean",
+            "title": "Is Solved By Default",
+            "description": "Whether a new setup solves the parameter while nothing gives it a\nvalue, as for a flux scale."
           },
           "step_scale": {
             "anyOf": [
@@ -12279,6 +12284,7 @@
           "properties",
           "layer",
           "solve",
+          "is_solved_by_default",
           "step_scale"
         ],
         "title": "SetupParameter",

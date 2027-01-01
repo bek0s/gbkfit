@@ -24,8 +24,9 @@ interface ParamEdits {
   // tied here gets back the property that it had. Otherwise it gets the value of the expression, if
   // that is known here.
   setTie: (param: SetupParam, expression: string | null) => void;
-  // Has a flux scale solved from the data, or gives it values of its own
-  setSolved: (param: SetupParam, solved: boolean) => void;
+  // Has a parameter solved from the data, or gives it back the property that it had here before. If
+  // it had none, it gets that of its piece, or else its default.
+  setSolved: (param: SetupParam, solved: boolean, ofPiece: unknown) => void;
 }
 
 export function useParamEdits(
@@ -45,11 +46,11 @@ export function useParamEdits(
 
   // What parameters had before an edit on this page, by name. `fixed` is the property of a
   // parameter before it was fixed, whose limits come back when it is freed again. `untied` is the
-  // property of the fit before the parameter was tied. `scales` has the properties of a flux scale
-  // with and without being solved.
+  // property of the fit before the parameter was tied. `solves` has the properties of the fit for a
+  // parameter with and without being solved.
   const fixed = useRef(new Map<string, unknown>());
   const untied = useRef(new Map<string, unknown>());
-  const scales = useRef({ solved: new Map<string, unknown>(), own: new Map<string, unknown>() });
+  const solves = useRef({ solved: new Map<string, unknown>(), own: new Map<string, unknown>() });
   return {
     properties,
     settings,
@@ -89,13 +90,12 @@ export function useParamEdits(
         else set(param, undefined);
       }
     },
-    setSolved: (param, solved) => {
-      scales.current[solved ? 'own' : 'solved'].set(param.name, properties[param.name]);
-      set(
-        param,
-        scales.current[solved ? 'solved' : 'own'].get(param.name) ??
-          (solved ? { solve: param.solve } : (param.default ?? 0)),
-      );
+    setSolved: (param, solved, ofPiece) => {
+      solves.current[solved ? 'own' : 'solved'].set(param.name, own[param.name]);
+      const before = solves.current[solved ? 'solved' : 'own'];
+      if (before.has(param.name)) set(param, before.get(param.name));
+      else if (solved) set(param, { solve: param.solve });
+      else set(param, ofPiece === undefined ? (param.default ?? 0) : undefined);
     },
   };
 }

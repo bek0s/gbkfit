@@ -129,6 +129,50 @@ def test_a_setup_says_how_its_flux_scales_are_taken_from_the_data(
     _, solves = solved({}, 'map', None)
     assert solves['a_flux_scale'] == solve
     assert solves['b_flux_scale'] is None
+    assert [p['name'] for p in info['parameters']
+            if p['is_solved_by_default']] == ['a_flux_scale']
+
+
+def test_a_setup_says_how_its_light_and_its_sky_are_solved(
+        client, root, setup):
+    # The prior is wide around the start value, or flat without one that
+    # says what is wide
+    write_data(root)
+    content = pieces.read(client, 'setups', 'disk').json()['content']
+    observation = pieces.read(client, 'observations', 'image').json()['content']
+    content |= dict(
+        galaxies=[dict(components=[dict(
+            type='continuum_spheroid', name='bulge', rmax=10,
+            profile=dict(type='sersic'))])],
+        observations=[observation | dict(name='r', background='constant')],
+        fitter=dict(type='scipy.least_squares'))
+
+    def parameters(datasets, **properties):
+        content.update(
+            datasets=datasets, params=dict(properties=dict(
+                bulge_re=2, bulge_n=4, bulge_xpos=0, bulge_ypos=0)
+                | properties))
+        info = described(client, 'setup', content, setup='disk')
+        return info, {p['name']: p for p in info['parameters']}
+
+    for datasets in ([None], ['map']):
+        _, params = parameters(datasets, bulge_ie=dict(value=5, min=0))
+        light = params['bulge_ie']
+        assert light['solve'] == dict(
+            type='gauss', mean=5, std=5000, min=0, likelihood='profiled')
+        assert not light['is_solved_by_default']
+        assert params['r_background']['solve'] == dict(
+            type='gauss', mean=0, std=1e30, likelihood='profiled')
+        assert params['bulge_re']['solve'] is None
+    solves = {
+        name: dict(solve=params[name]['solve'])
+        for name in ('bulge_ie', 'r_background')}
+    assert parameters(['map'], **solves)[0]['problems'] == []
+    # A prior without its width says so at the option
+    del solves['r_background']['solve']['std']
+    [problem] = parameters(['map'], **solves)[0]['problems']
+    assert problem['path'] == [
+        'params', 'properties', 'r_background', 'solve', 'std']
 
 
 def test_a_setup_says_what_the_step_of_a_free_value_is_a_fraction_of(

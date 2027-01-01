@@ -1,7 +1,6 @@
 import {
   memberOf,
   optionAbout,
-  optionTitle,
   propertiesOf,
   titleOf,
   typesOf,
@@ -10,11 +9,12 @@ import {
 import { freeOption, SEVERAL, withFreeOption } from '@/entities/parameter/elements';
 import { priorFits } from '@/entities/parameter/priors';
 import { significant } from '@/shared/lib/format';
-import { isObject, withKey, type Options } from '@/shared/lib/options';
+import { isObject, type Options } from '@/shared/lib/options';
 import { unitText } from '@/shared/lib/units';
 import { ChoiceBox } from '@/shared/ui/field/Select';
 import { useProblemsAt } from '@/shared/ui/state/ProblemsProvider';
 import { OpenedLine, OpenedLines, NumberLine } from './OpenedLines';
+import { numberOptions, PriorNumbers } from './PriorNumbers';
 import { limitsInFit, paramTitle, type FitRowProps } from './row';
 
 // The lines of the other options of a free parameter: its prior and the numbers that the fitter
@@ -99,25 +99,17 @@ function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitR
           ]}
         />
       </OpenedLine>
-      {own &&
-        type !== null &&
-        numbersOf(defs, type).map((key) => {
-          const node = propertiesOf(memberOf(defs, 'prior', type))[key];
-          return (
-            <NumberLine
-              key={key}
-              path={[...path, 'prior', key]}
-              title={optionTitle(node, key)}
-              about={optionAbout(node, key)}
-              unset={typeof node?.default === 'number' ? String(node.default) : 'needed'}
-              label={`${name}: ${key} of its prior`}
-              value={own[key]}
-              isDisabled={!isFree}
-              isInner
-              onChange={(value) => set(withKey(own, key, value))}
-            />
-          );
-        })}
+      {own && (
+        <PriorNumbers
+          defs={defs}
+          family="prior"
+          prior={own}
+          path={[...path, 'prior']}
+          name={name}
+          isDisabled={!isFree}
+          onChange={set}
+        />
+      )}
     </>
   );
 }
@@ -126,7 +118,8 @@ function PriorLines({ param, setting, property, path, takes, defs, onSet }: FitR
 // as such a prior is set in the file, e.g. a distribution of SciPy.
 function numbersOf(defs: Defs | undefined, type: string): string[] {
   const { type: _, ...options } = propertiesOf(memberOf(defs, 'prior', type));
-  return Object.values(options).every((node) => node.type === 'number') ? Object.keys(options) : [];
+  const names = Object.keys(numberOptions(defs, 'prior', type));
+  return names.length === Object.keys(options).length ? names : [];
 }
 
 // A relative step of the finite differences, in the unit of the parameter

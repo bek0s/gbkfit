@@ -7,9 +7,9 @@
 // then takes the place of all boxes. If the library finds an option wrong, its box is marked and
 // keeps what was typed.
 //
-// An open row has more lines: the name of the parameter in the files, a slider with walls at the
-// limits, the prior, the numbers that the fitter uses, what the parameter is tied to, and what
-// gives it its properties.
+// An open row has more lines: the name of the parameter in the files, whether it is solved from the
+// data if it can be, a slider with walls at the limits, the prior, the numbers that the fitter
+// uses, what the parameter is tied to, and what gives it its properties.
 //
 // A parameter with several values, e.g. one for each ring, has the same row. Its boxes set all
 // values at once, and its open row has a table of the values in place of the slider. A parameter
@@ -35,7 +35,7 @@ import { withPasted } from './pastedProperty';
 import { PriorMark } from './PriorMark';
 import { COLUMNS, limitsInFit, paramTitle, type FitRowProps } from './row';
 import { SetBy } from './SetBy';
-import { SOLVED_NOTE, SolvedLines } from './SolvedLines';
+import { SOLVED_NOTE, SolvedChoice, SolvedPrior } from './SolvedLines';
 import { TiedTo } from './TiedTo';
 import { endsText, fitSettingText, unsetText } from './words';
 
@@ -110,6 +110,7 @@ function Boxes(props: FitRowProps) {
     return (
       <span
         className={styles.set}
+        data-bad={isBad || undefined}
         title={setting.kind === 'solved' ? SOLVED_NOTE : 'Set in the file'}
       >
         {fitSettingText(setting)}
@@ -157,6 +158,7 @@ function Opened(props: FitRowProps) {
       <span className={styles.name} data-own-click title="Its name in the files">
         {param.name}
       </span>
+      <SolvedChoice {...props} />
       {values &&
         (param.size > 1 ? (
           <EachValue {...props} />
@@ -164,7 +166,7 @@ function Opened(props: FitRowProps) {
           values.length > 0 && <LimitTrack {...props} value={values[0]} />
         ))}
       {values && <FreeLines {...props} />}
-      <SolvedLines {...props} />
+      <SolvedPrior {...props} />
       {setting.kind !== 'other' && <TiedTo {...props} />}
       <SetBy {...props} />
     </OpenedLines>

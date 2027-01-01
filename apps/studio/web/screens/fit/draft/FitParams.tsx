@@ -120,17 +120,21 @@ export function FitParams({
   );
   const order = groups.flatMap((g) => g.params.map((p) => p.name));
 
+  // The property of a parameter from its galaxy or lens. Undefined if there is none.
+  const ofPiece = (param: SetupParam) => {
+    const piece = pieceOfParam(setup, param);
+    return piece === null ? undefined : before[piece]?.[nameInPiece(param)];
+  };
+
   // The button that takes the value of the fit out again, and what the parameter then goes back to.
   // Null if there is nothing to go back to.
   const takeOutOf = (param: SetupParam) => {
-    const piece = pieceOfParam(setup, param);
-    const ofPiece = piece === null ? undefined : before[piece]?.[nameInPiece(param)];
-    const back = wayBackOf(param, own[param.name], ofPiece);
+    const back = wayBackOf(param, own[param.name], ofPiece(param));
     if (back === null) return null;
     const { to, property } = back;
     return to === 'piece'
       ? {
-          text: `Use ${fitSettingText(settingOf({ [param.name]: property }, param))} of ${piece}`,
+          text: `Use ${fitSettingText(settingOf({ [param.name]: property }, param))} of ${pieceOfParam(setup, param)}`,
           onClick: () => edits.set(param, undefined),
         }
       : { text: `Use its default, ${param.default}`, onClick: () => edits.set(param, property) };
@@ -230,7 +234,7 @@ export function FitParams({
                       onTie={(expression) => edits.setTie(p, expression)}
                       isTying={tying === p.name}
                       onTying={(isTying) => setTying(isTying ? p.name : null)}
-                      onSolved={(solved) => edits.setSolved(p, solved)}
+                      onSolved={(solved) => edits.setSolved(p, solved, ofPiece(p))}
                     />
                   </RowOfList>
                 </ProblemField>

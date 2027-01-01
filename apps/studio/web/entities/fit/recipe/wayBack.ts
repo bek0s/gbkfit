@@ -1,5 +1,6 @@
 // The value to which a parameter returns when the fit's own value is removed.
 import { withValues } from '@/entities/parameter/setting';
+import { isObject } from '@/shared/lib/options';
 import { isSame } from '@/shared/lib/same';
 import { asParam, type SetupParam } from '../groups';
 
@@ -18,11 +19,12 @@ export type WayBack =
  * would be solved again.
  */
 export function wayBackOf(param: SetupParam, own: unknown, ofPiece: unknown): WayBack | null {
-  if (own !== undefined && isSame(own, { solve: param.solve })) return null;
+  if (param.is_solved_by_default && isSame(own, { solve: param.solve })) return null;
   if (ofPiece !== undefined) return own === undefined ? null : { to: 'piece', property: ofPiece };
   if (param.default === null) return null;
   // A free parameter stays free, with its limits
-  const before = typeof own === 'string' ? undefined : own;
+  const isOther = typeof own === 'string' || (isObject(own) && 'solve' in own);
+  const before = isOther ? undefined : own;
   const property = withValues(before, asParam(param), [param.default]);
   return own !== undefined && isSame(property, own) ? null : { to: 'default', property };
 }

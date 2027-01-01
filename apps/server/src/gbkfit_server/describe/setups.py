@@ -5,23 +5,17 @@ data, and the problems. No device is needed for this.
 """
 
 from collections.abc import Mapping
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 
-import gbkfit.objective
 import gbkfit.setup
 from gbkfit.config import config_text
 from gbkfit.fitting.fitparams import FitParamBounded
 from gbkfit.fitting.uncertainty import finite_difference_steps
 from gbkfit.objective import Likelihoods
-from gbkfit.observation import FluxScale, ObservationGroup
-from gbkfit.params import (
-    ParamEvaluationError,
-    ParamSpace,
-    SolveGauss,
-    solve_parser,
-)
+from gbkfit.observation import ObservationGroup
+from gbkfit.params import ParamEvaluationError, ParamSpace
 from gbkfit.units import format_unit
 from gbkfit_server.errors import input_errors
 from gbkfit_server.model import Model, Options, Problem, Problems, Unit
@@ -35,21 +29,16 @@ from .nodes import element_radii_in_setup
 from .owners import parameter_owners
 from .parameters import Parameter, parameter_of
 from .problems import problem_of
+from .solves import flux_scales, suggested_solves
 
 
 __all__ = [
-    'FLUX_SCALE_SOLVE',
     'DataErrors',
     'SetupDescription',
     'SetupParameter',
     'describe_setup',
     'setup_problems'
 ]
-
-
-# How a fit solves a flux scale. The prior is the one that the library
-# recommends for flux scales (see ObservationSky).
-FLUX_SCALE_SOLVE = SolveGauss(mean=1, std=0.5, min=0)
 
 
 class SetupParameter(Parameter):
@@ -71,8 +60,13 @@ class SetupParameter(Parameter):
     """
     solve: Options | None
     """
-    The property `solve` with which a fit solves the parameter from the
-    data; null if the parameter cannot be solved.
+    The property `solve` to start from, with which a fit solves the
+    parameter from the data; null if the parameter cannot be solved.
+    """
+    is_solved_by_default: bool
+    """
+    Whether a new setup solves the parameter while nothing gives it a
+    value, as for a flux scale.
     """
     step_scale: float | None
     """
@@ -192,7 +186,9 @@ def _parameters(
     sources = (
         description.sources and description.sources.parameters) or {}
     owners = parameter_owners(group, pdescs)
-    solvable = _solvable_scales(group, description.likelihoods)
+    solves = suggested_solves(
+        group, description.likelihoods, properties)
+    solved_by_default = flux_scales(group) & set(solves)
     scales = {} if space is None else _step_scales(space)
     parameters = []
     for name, desc in pdescs.items():
@@ -210,8 +206,8 @@ def _parameters(
             properties={key: properties[key] for key in keys},
             layer=next(
                 (sources[key] for key in keys if key in sources), None),
-            solve=dict(cast(Options, solve_parser.dump(FLUX_SCALE_SOLVE)))
-            if name in solvable else None,
+            solve=solves.get(name),
+            is_solved_by_default=name in solved_by_default,
             step_scale=scales.get(name)))
     return tuple(parameters)
 
@@ -260,23 +256,6 @@ def _off_at_start(
             severity='warning', path=('params', 'properties', name),
             message=message)
         for name, message in off_observations(group, values)]
-
-
-def _solvable_scales(
-        group: ObservationGroup, likelihoods: Likelihoods | None
-) -> set[str]:
-    """
-    Return the names of the flux scales that a fit can solve from the
-    data (see gbkfit.objective.solvable). While the setup has no data,
-    these are all flux scales.
-    """
-    scales = {
-        scale[0] for observation in group.observations()
-        if (scale := observation.flux_scale()) is not None}
-    if likelihoods is None or not likelihoods.compared():
-        return scales
-    forms = gbkfit.objective.solvable(group, likelihoods)
-    return {name for name in scales if isinstance(forms[name], FluxScale)}
 
 
 def _step_scales(space: ParamSpace) -> dict[str, float]:

@@ -82,6 +82,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .set[data-bad] {
+    color: var(--err);
+  }
   .limits {
     grid-area: 1 / 3 / 2 / 5;
     align-self: end;
