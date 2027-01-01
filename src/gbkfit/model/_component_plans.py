@@ -13,7 +13,7 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.driver import DeviceArray
+from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Grid, GridData
 from gbkfit.params import ParamValues
 from .components.base import Bounded
@@ -234,7 +234,10 @@ class ComponentPlans:
         self._depth = depth
         self.driver = driver
         self.dtype = target.dtype
-        self.native_grid = native_grid(grid, spectral, depth)
+        self.native_grid = native_grid(
+            driver, target.dtype, grid, spectral, depth)
+        # Where the voxels of the extra outputs are among the planes
+        self._voxels = slice(None) if depth is None else depth.voxels()
         self.emitters = tuple(emitters)
         self.absorbers = absorbers
         self.ratios = cubes.ratios
@@ -361,8 +364,10 @@ class ComponentPlans:
             extra = extras.get(i, {})
             if 'vdata' not in extra or 'ddata' not in extra:
                 continue
-            j = np.abs(extra['bdata'])
-            v, s = extra['vdata'], extra['ddata']
+            j, v, s = (
+                extra[key][self._voxels]
+                for key in ('bdata', 'vdata', 'ddata'))
+            j = np.abs(j)
             scale = np.abs(self.plans[i].line_values(values[i])[:, 1]).max()
             bright = j >= _BRIGHT * j.max(initial=0)
             with np.errstate(divide='ignore', invalid='ignore'):
@@ -439,7 +444,7 @@ class ComponentPlans:
             step=tuple(grid.coords.step) + (depth.step,),
             rpix=tuple(grid.coords.rpix) + (-zero / depth.step,),
             rval=tuple(grid.coords.rval) + (0.0,), spectral=None)
-        return GridData(data, coords, None, unit)
+        return GridData(data[self._voxels], coords, None, unit)
 
     def output_extra(
             self, data: np.ndarray, unit: gbkfit.units.AnyUnit | None = None
@@ -460,6 +465,8 @@ class ComponentPlans:
 
 
 def native_grid(
+        driver: Driver,
+        dtype: np.dtype,
         grid: Grid,
         spectral: Grid,
         depth: DepthAxis | None
@@ -467,12 +474,13 @@ def native_grid(
     """
     Return the grid of the native evaluation functions: the x and y axes
     of the grid, the depth axis (size 1 and step 0 without one) and the
-    spectral axis.
+    spectral axis; the planes of a depth axis that goes on beyond its
+    voxels are on the driver too, in the given floating type.
     """
     if depth is None:
         depth = DepthAxis(1, 0, 0)
-    return NativeGrid(
-        spat_size=tuple(grid.size[:2]) + (depth.size,),
+    native = NativeGrid(
+        spat_size=tuple(grid.size[:2]) + (depth.nplanes(),),
         spat_step=tuple(grid.coords.step[:2]) + (depth.step,),
         spat_zero=tuple(grid.zero()[:2]) + (depth.zero,),
         spat_rota=grid.coords.rota,
@@ -480,3 +488,10 @@ def native_grid(
         spec_size=spectral.size[0],
         spec_step=spectral.coords.step[0],
         spec_zero=spectral.zero()[0])
+    if depth.ends:
+        planes = depth.planes()
+        native |= dict(
+            points_z=driver.mem_copy_h2d(planes.positions.astype(dtype)),
+            depths=driver.mem_copy_h2d(planes.lengths.astype(dtype)),
+            planes=planes)
+    return native

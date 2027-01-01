@@ -126,7 +126,8 @@ class GalaxyLight:
         """
         indices = tuple(self._plans if components is None else components)
         self._check(indices, depth)
-        native = native_grid(grid, IMAGE_SPECTRAL_AXIS, depth)
+        native = native_grid(
+            self._driver, self._dtype, grid, IMAGE_SPECTRAL_AXIS, depth)
         light = self._driver.mem_alloc_d(
             native['spat_size'][::-1], self._dtype)
         self._driver.mem_fill(light, 0)
@@ -140,7 +141,7 @@ class GalaxyLight:
                 self._galaxy.seen_values(i, params), native,
                 dict(bdata=light), None, states.get(i))
         cube = self._driver.mem_copy_d2h(light)
-        return cube[0] if depth is None else cube
+        return cube[0] if depth is None else cube[depth.voxels()]
 
     def _check(
             self, indices: Sequence[int], depth: DepthAxis | None

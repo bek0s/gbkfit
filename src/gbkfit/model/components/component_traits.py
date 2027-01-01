@@ -373,6 +373,9 @@ class NodalShape[N: Nodal](Component, abc.ABC):
     def moves(self) -> bool:
         return self._kinematics is not None
 
+    def light_reach(self) -> float:
+        return self._nodal.light_reach()
+
     def frame_params(self) -> FrameParams:
         return self._nodal.frame_params()
 

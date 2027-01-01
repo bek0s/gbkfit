@@ -569,7 +569,7 @@ def _log_memory(
     what it holds for sure is more than MEMORY_WARNING: its light, and
     its transmission if it has light from behind (of a row a channel;
     more with line opacity), and on a depth axis, a field there (of the
-    voxels of the longest) for its dust or line opacity. On a depth
+    planes of the longest) for its dust or line opacity. On a depth
     axis, it also logs the fields that its extra outputs hold, when
     asked for (see Scene.extra_fields).
     """
@@ -578,7 +578,7 @@ def _log_memory(
     light = (
         channels * size_x * size_y * itemsize
         * (2 if scene.behind() else 1))
-    planes = max((axis.size for axis in axes), default=0)
+    planes = max((axis.nplanes() for axis in axes), default=0)
     field = planes * size_x * size_y * itemsize
     opacity = scene.has_dust() or scene.line_opacity()
     held = light + (field if opacity else 0)

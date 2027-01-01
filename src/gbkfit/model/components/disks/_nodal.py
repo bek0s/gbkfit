@@ -166,6 +166,21 @@ class NodalDisk(Nodal):
         """
         return dict(self._geometry_isnw)
 
+    def displacement(self) -> float:
+        """
+        Return the largest displacement of its midplane by its vertical
+        distortions (arcsec).
+        """
+        return sum(trait.zmax() for trait in self.traits('zpt'))
+
+    def light_height(self) -> float:
+        """
+        Return the largest height of its light above the plane of a ring
+        (arcsec): that of its height traits, displaced; 0 if it is thin.
+        """
+        return super().light_height() + self.displacement() \
+            if self.traits('rht') else 0.0
+
     def equilibrium(self) -> DispersionEquilibrium | None:
         """
         Return its vertical equilibrium, if any
@@ -506,16 +521,8 @@ class DiskPlan(BufferedPlan):
             if disk.pressure_corrects_traits() else None)
         self._disk = disk
         self._turn = turn
-        # The largest displacement of the midplane of a thick disk by
-        # its vertical distortions, and height of its light above the
-        # plane of a ring: that of its height traits, displaced (none
-        # for a thin disk)
-        self._displacement = sum(
-            trait.zmax() for trait in disk.traits('zpt'))
-        self._light_height = 0.0
-        if disk.traits('rht'):
-            self._light_height = self._displacement + max(
-                trait.zmax() for trait in disk.traits('rht'))
+        self._displacement = disk.displacement()
+        self._light_height = disk.light_height()
 
     def evaluate(
             self,

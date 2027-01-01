@@ -179,21 +179,25 @@ grid_args(
     require(g.slab_zero >= 0 && (thick || g.slab_zero == 0),
             "slab_zero must be at least 0, and 0 for a thin disk, which is "
             "evaluated on the whole depth axis");
-    const typename Grid<T, Device>::Values* points[3] = {
-            &grid.points_x, &grid.points_y, &grid.points_z};
-    for (int i = 0; i < 3; ++i) {
+    const typename Grid<T, Device>::Values* points[2] = {
+            &grid.points_x, &grid.points_y};
+    for (int i = 0; i < 2; ++i) {
         require(!points[i]->is_valid()
                 || points[i]->shape(0) == size_t(g.spat_size[i]),
                 "an axis needs a position for each of its points");
         g.spat_points[i] = data(*points[i]);
     }
-    require(grid.points_z.is_valid() == grid.depths.is_valid()
-            && (!grid.depths.is_valid()
-                || (grid.depths.shape(0) == size_t(g.spat_size[2])
-                    && g.slab_zero == 0)),
-            "planes with positions need their depths, and are the whole "
-            "depth axis");
-    g.spat_depths = data(grid.depths);
+    require(grid.points_z.is_valid() == grid.depths.is_valid(),
+            "planes with positions need their depths");
+    if (grid.points_z.is_valid()) {
+        g.spat_points[2] = data(grid.points_z);
+        g.spat_depths = data(grid.depths);
+        g.depth_size = int(grid.points_z.shape(0));
+        require(grid.depths.shape(0) == size_t(g.depth_size)
+                && g.slab_zero + g.spat_size[2] <= g.depth_size,
+                "the positions and the depths of planes are those of the "
+                "whole depth axis");
+    }
     g.spec_size = grid.spec_size;
     g.spec_step = grid.spec_step;
     g.spec_zero = grid.spec_zero;

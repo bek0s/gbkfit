@@ -23,8 +23,15 @@ __all__ = [
 
 # The extents of a depth axis that are not lengths (see Depth)
 _Extent: TypeAlias = Annotated[
-    Literal['galaxy', 'legacy'], Choices(
-        galaxy='Spans the galaxies', legacy='Longer image axis (legacy)')]
+    Literal['galaxy', 'diagonal', 'legacy'], Choices(
+        galaxy='Spans the galaxies', diagonal='Diagonal of the image',
+        legacy='Longer image axis (legacy)')]
+
+# The length of each plane beyond the voxels of the extent 'galaxy',
+# over the distance of its near side from the centre: the light of an
+# exponential disk at 82 degrees is within 0.1% with these, and the
+# pixels of one of a value per ring within 10% (40% at 0.25)
+_GROWTH = 0.12
 
 
 class Depth(Serializable):
@@ -42,21 +49,28 @@ class Depth(Serializable):
         Its length (arcsec), or:
 
         - 'galaxy' (the default): that which holds the galaxies the
-          observation evaluates, at any inclination: the diagonal of the
-          x and y axes of the grid they are evaluated on (the grid of
-          the data, oversampled and padded for the convolutions), the
-          longest line across the field, for disks, which do not end at
-          their last ring (see Disk), or twice the bounding radius of
-          the largest of the components that have one (e.g. a spheroid,
-          see Bounded), if longer; through radiative transfer, where
-          each galaxy has a depth axis of its own, that of each galaxy;
+          observation evaluates, at any inclination: that of 'diagonal',
+          and beyond its ends, longer planes for the light of thick
+          disks and cones, which do not end at their last node (see
+          Disk): a field that is smaller than an inclined disk sees what
+          is in front of its centre and behind it. Each plane is 12% as
+          long as it is far from the centre; there are none if the
+          light does not go that far. The extra outputs do not show
+          them, and the galaxies of a group that can pass through each
+          other (see ObservationGroup: depth_order) do not have them;
+        - 'diagonal': the diagonal of the x and y axes of the grid the
+          galaxies are evaluated on (the grid of the data, oversampled
+          and padded for the convolutions), the longest line across the
+          field, or twice the bounding radius of the largest of the
+          components that have one (e.g. a spheroid, see Bounded), if
+          longer; through radiative transfer, where each galaxy has a
+          depth axis of its own, that of each galaxy;
         - 'legacy': the longer (in arcsec) of those x and y axes, as the
           3d models of earlier versions took it.
 
-        A shorter axis than that of 'galaxy' (of 'legacy' or a length)
-        loses the density beyond its ends: a warning says so for a
-        length (see warn); 'legacy' always is (the diagonal is longer),
-        by choice.
+        An axis that is shorter than the light loses what is beyond its
+        ends: a warning says so for a length shorter than 'diagonal'
+        (see warn); 'legacy' always is, by choice.
     step : float, optional
         The size of its voxels (arcsec); by default that of the pixels
         along the longer (in arcsec) of the x and y axes of that grid.
@@ -101,7 +115,7 @@ class Depth(Serializable):
         self._subchannels = subchannels
 
     def extent(self) -> str | float:
-        """Return its extent: a length, 'galaxy' or 'legacy'."""
+        """Return its extent: a length, or the name of one."""
         return self._extent
 
     def step(self) -> float | None:
@@ -123,7 +137,7 @@ class Depth(Serializable):
         return self._subchannels
 
     def axis(
-            self, grid: Grid, bounding_radius: float
+            self, grid: Grid, bounding_radius: float, light_reach: float
     ) -> DepthAxis:
         """
         Return the axis on the given grid of the x and y axes, for
@@ -137,6 +151,9 @@ class Depth(Serializable):
             The grid of the x and y axes the galaxies are evaluated on.
         bounding_radius : float
             The bounding radius of the galaxies (arcsec).
+        light_reach : float
+            How far from their centres their light is taken (arcsec, of
+            those of their components that fade out; see Fading).
 
         Returns
         -------
@@ -150,7 +167,7 @@ class Depth(Serializable):
         step = (
             grid.coords.step[longest] if self._step is None else self._step)
         galaxy = max(float(np.hypot(*lengths)), 2 * bounding_radius)
-        if self._extent == 'galaxy':
+        if self._extent in ('galaxy', 'diagonal'):
             extent = galaxy
         elif self._extent == 'legacy':
             extent = lengths[longest]
@@ -164,4 +181,18 @@ class Depth(Serializable):
                 f"the galaxies need ({galaxy:g} arcsec, the diagonal of the "
                 f"grid or twice their bounding radius): their density "
                 f"beyond its ends is lost; its extent 'galaxy' holds it")
-        return DepthAxis(size, step, -(size / 2 - 0.5) * step)
+        ends = _growing_planes(size * step / 2, light_reach, step) \
+            if self._extent == 'galaxy' else ()
+        return DepthAxis(size, step, -(size / 2 - 0.5) * step, ends)
+
+
+def _growing_planes(start: float, end: float, step: float) -> tuple[float, ...]:
+    """
+    Return the lengths of planes from the distance start of the centre
+    to end, one after the other (see _GROWTH), none shorter than step.
+    """
+    lengths = []
+    while start < end:
+        lengths.append(max(_GROWTH * start, step))
+        start += lengths[-1]
+    return tuple(lengths)

@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 
 from gbkfit.driver import DeviceArray, Driver
+from ._host import planes_at
 from .plan import NativeGrid
 
 
@@ -122,14 +123,12 @@ def depth_planes(depths: np.ndarray, grid: NativeGrid) -> np.ndarray:
     """
     Return the planes of the grid (of its slab, see NativeGrid) that
     hold the given depths along the line of sight (arcsec, away from the
-    viewer): those nearest them, which can be off the grid; 0 without a
-    depth axis.
+    viewer), which can be off the grid; 0 without a depth axis.
     """
     if grid['spat_step'][2] == 0:
         return np.zeros(np.shape(depths), int)
     return np.floor(
-        (np.asarray(depths) - grid['spat_zero'][2]) / grid['spat_step'][2]
-        + 0.5).astype(int) - grid['slab_zero']
+        planes_at(depths, grid) + 0.5).astype(int) - grid['slab_zero']
 
 
 class HostMaps:

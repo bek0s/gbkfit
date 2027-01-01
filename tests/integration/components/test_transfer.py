@@ -498,10 +498,12 @@ def test_line_opacity_errors(driver, component, message):
 
 @pytest.mark.parametrize(
     'options', [SMOOTH, CLOUDS], ids=['smooth', 'clouds'])
-def test_slabs_give_the_same_model(driver, options):
+@pytest.mark.parametrize('size', [24, 8])
+def test_slabs_give_the_same_model(driver, options, size):
     # A thick disk with line opacity, a thin disk, a point, a cone and
     # dust, on the depth axis at once, a plane at a time, and in slabs
-    # of 7 planes
+    # of 7 planes; and of a small field, whose depth axis goes on beyond
+    # its voxels
     gas = line_opacity(GAS, dict(type='uniform')) | options
     components = [
         gas, NUCLEUS, DUST, THIN_GAS | dict(name='gas2'), OUTFLOW]
@@ -519,7 +521,7 @@ def test_slabs_give_the_same_model(driver, options):
             driver=dict(type=driver.type()),
             **({} if slab is None else dict(depth=dict(slab=slab))),
             observation=dict(
-                type='pixel_spectra', size=[24, 24], step=[1, 1],
+                type='pixel_spectra', size=[size, size], step=[1, 1],
                 spectral=dict(size=31, step=10, convention='relativistic')),
             galaxy=dict(components=components))
         data, extra = evaluate_cases([case], of_model([case], properties))

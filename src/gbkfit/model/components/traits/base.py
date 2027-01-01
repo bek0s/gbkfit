@@ -446,10 +446,16 @@ class RPTrait(PTrait, abc.ABC):
         rp_trait_tail). params has the values of its node-wise
         parameters at the subnodes subrnodes.
         """
-        rl = float(subrnodes[-1])
         g = self._log_slope(params, subrnodes)
-        longest = rl if self._falls_by_formula() else edge
+        longest = self.longest_tail(float(subrnodes[-1]), edge)
         return min(-1 / g, longest) if g < 0 else longest
+
+    def longest_tail(self, last: float, edge: float) -> float:
+        """
+        Return the longest scale of its tail (see tail_scale) in a
+        component of the given last node and edge (arcsec).
+        """
+        return last if self._falls_by_formula() else edge
 
     def _falls_by_formula(self) -> bool:
         """

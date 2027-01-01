@@ -117,7 +117,7 @@ gmodel_voxel_to_sky(
 template<typename T> constexpr T
 gmodel_plane_length(int z, const GridArgs<T>& g)
 {
-    return g.spat_depths ? g.spat_depths[z] : g.spat_step[2];
+    return g.spat_depths ? g.spat_depths[z + g.slab_zero] : g.spat_step[2];
 }
 
 // Where the depth zn is along the depth axis of the grid g, in planes from
@@ -131,7 +131,7 @@ gmodel_depth_to_plane(T zn, const GridArgs<T>& g)
     // The plane that holds it, or the one next to it off the grid: the
     // last one that starts before it (a search in halves)
     int first = 0;
-    int last = g.spat_size[2] - 1;
+    int last = g.depth_size - 1;
     while (first < last) {
         const int i = (first + last + 1) / 2;
         const T start = (zn - g.spat_points[2][i]) / g.spat_depths[i];

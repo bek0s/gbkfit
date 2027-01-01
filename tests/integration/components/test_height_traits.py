@@ -252,9 +252,94 @@ def flux(plan, properties, out_extra=None):
     return evaluate_with(plan, properties, out_extra).sum()
 
 
+CONE = {key: value for key, value in DISK.items() if key != 'vptraits'} \
+    | dict(type='line_cone', vptraits=dict(type='uniform', direction='out'))
+CLOUDS = DISK | dict(clouds=dict(type='fixed_count', nclouds=200_000))
+WARP = DISK | dict(tilted=True)
+BULGE = dict(
+    type='line_spheroid', rmax=3, rnodes=[0, 1, 2, 3],
+    profile=dict(type='sersic'), vptraits=dict(type='uniform', direction='tan'),
+    dptraits=dict(type='uniform'))
+DUST = {
+    key: value for key, value in DISK.items()
+    if key not in ('vptraits', 'dptraits')} | dict(type='dust_thick_disk')
+SHARP = dict(ie=1, re=2, n=4, vpt_v=50)
+OF_A_SMALL_FIELD = dict(
+    disk=([DISK], {}),
+    warp=([WARP], dict(incl=np.linspace(68, 75, 14))),
+    clouds=([CLOUDS], {}),
+    cone=([CONE], dict(wall=40, vpt_vo=50, incl=35)),
+    dust=([DISK, DUST], {}),
+    bulge=([BULGE, DUST], SHARP),
+    gas=([DISK | dict(
+        self_absorption=dict(coefficients=dict(type='uniform')))],
+        dict(op_a=5)))
+
+
+def of_components(components, values):
+    """
+    The components, named, and the values of their parameters: those
+    given, or else PROPERTIES.
+    """
+    components = [
+        component | dict(name=f'c{i}')
+        for i, component in enumerate(components)]
+    values = PROPERTIES | dict(xpos=0, ypos=0, posa=0) | values
+    names = galaxy_parser.load(dict(components=components)).pdescs()
+    return components, {
+        name: np.broadcast_to(values[name[3:]], pdesc.size())
+        if pdesc.type() == 'vector' else values[name[3:]]
+        for name, pdesc in names.items()}
+
+
+@pytest.mark.parametrize(
+    'components, values', OF_A_SMALL_FIELD.values(), ids=OF_A_SMALL_FIELD)
+def test_a_small_field_sees_all_the_light_in_front_and_behind(
+        driver, components, values):
+    # The lines of sight of a field of 8 arcsec cross the disk, or a
+    # wall of the cone, up to 15 arcsec in front of its centre and
+    # behind it: twice as far as its diagonal. They see what voxels that
+    # go that far do
+    components, properties = of_components(components, values)
+
+    def image(extent):
+        plan = group_plan([dict(
+            driver=dict(type=driver.type()),
+            observation=SCUBE | dict(size=[8, 8]), depth=dict(extent=extent),
+            galaxy=dict(components=components))])
+        return evaluate_with(plan, properties).sum(axis=0)
+    data, whole = image('galaxy'), image(80)
+    assert data.sum() == pytest.approx(whole.sum(), rel=0.003)
+    np.testing.assert_allclose(data, whole, atol=0.02 * whole.max())
+
+
+@pytest.mark.parametrize('name', ['disk', 'dust', 'gas'])
+def test_the_extra_outputs_are_of_the_voxels(driver, name):
+    # Not of the planes beyond them: those of the depth axis without
+    components, properties = of_components(*OF_A_SMALL_FIELD[name])
+
+    def evaluated(depth):
+        out_extra = Extras()
+        plan = group_plan([dict(
+            driver=dict(type=driver.type()),
+            observation=SCUBE | dict(size=[8, 8]), depth=depth,
+            galaxy=dict(components=components))])
+        return evaluate_with(plan, properties, out_extra), out_extra
+    cube, extra = evaluated({})
+    shorter, expected = evaluated(dict(extent='diagonal'))
+    assert shorter.sum() < 0.95 * cube.sum()
+    for key in ('bdata', 'vdata', 'ddata', 'vxdata'):
+        data, without = (
+            x.get(key, component='c0') for x in (extra, expected))
+        assert data.coords == without.coords
+        scale = np.nanmax(np.abs(without.data))
+        np.testing.assert_allclose(
+            data.data, without.data, atol=1e-5 * scale)
+
+
 def test_a_depth_axis_shorter_than_the_diagonal_warns(driver, caplog):
-    # A disk does not end at its last ring: the default depth axis is
-    # the diagonal of the grid (the longest line across the field,
+    # A disk does not end at its last ring: the default depth axis is at
+    # least the diagonal of the grid (the longest line across the field,
     # 52 arcsec here). A shorter one loses some of the light of a fat
     # disk at an inclination of 45 degrees, and a warning says so
     properties = PROPERTIES | dict(incl=45, rht_s=3, rpt_s=8)

@@ -13,8 +13,8 @@ from typing import NamedTuple
 import numpy as np
 
 from gbkfit.driver import DeviceArray, Driver
-from ._host import grid_pixels
-from .plan import NativeGrid, PixelPoint
+from ._host import grid_pixels, planes_at, planes_of
+from .plan import DepthPlanes, NativeGrid, PixelPoint
 
 
 # The pixels (and planes) on each side of that of a peak that are drawn
@@ -127,7 +127,7 @@ class PeakArea:
             planes: slice | None,
             compact: bool
     ):
-        (nx, ny, nz), (dx, dy, dz), (x0, y0, z0) = (
+        (nx, ny, _), (dx, dy, _), (x0, y0, _) = (
             grid['spat_size'], grid['spat_step'], grid['spat_zero'])
         cells = _CELLS[_CELLS > width]
         points, lengths, owners = _points(peaks[:2], cells, corner, _SIZE)
@@ -156,14 +156,13 @@ class PeakArea:
         if planes is None:
             self._arrays = arrays = self._to_device(arrays)
             self.grid: NativeGrid = grid | dict(
-                spat_size=(columns, columns, nz),
+                spat_size=(columns, columns, grid['spat_size'][2]),
                 points_x=arrays['points_x'], points_y=arrays['points_y'])
             self.rest: NativeGrid | None = None
             return
         # Its planes: those of a layer each fill their cell, as it can
         # be thinner than that. The first, at their front, has no
         # length: the opacity in front of the next is its own.
-        z0 += dz * grid['slab_zero']
         points_z, lengths, owners = (values[0] for values in _points(
             peaks[2:], cells if compact else _PLANES[_PLANES > width],
             (planes.start,), planes.stop - planes.start, gauss=compact))
@@ -171,22 +170,33 @@ class PeakArea:
         lengths = np.append(0, lengths)
         self._far_sides = planes.start + np.cumsum(lengths)
         self._owners = np.insert(owners, 0, 0, axis=1)
+        # (the plane of each; the first is at the near side of its own)
+        own = np.clip(
+            np.rint(points_z), planes.start, planes.stop - 1).astype(int)
+        pixels = planes_of(grid)
+        drawn = DepthPlanes(
+            pixels.positions[own]
+            + (points_z - own) * pixels.lengths[own],
+            lengths * pixels.lengths[own])
         # The rest: its own planes there have no length, and so no light
-        others = np.full(nz, dz)
-        others[planes] = 0
+        rest = DepthPlanes(pixels.positions, pixels.lengths.copy())
+        rest.lengths[planes] = 0
         self._arrays = arrays = self._to_device(arrays | dict(
-            points_z=z0 + dz * points_z, depths=dz * lengths,
-            owners=self._owners, rest_points_z=z0 + dz * np.arange(nz),
-            rest_depths=others))
+            points_z=drawn.positions, depths=drawn.lengths,
+            owners=self._owners, rest_points_z=rest.positions,
+            rest_depths=rest.lengths))
         self.grid = grid | dict(
             spat_size=(columns, columns, len(points_z)), slab_zero=0,
             points_x=arrays['points_x'], points_y=arrays['points_y'],
-            points_z=arrays['points_z'], depths=arrays['depths'])
-        self.rest = None if not others.any() else grid | dict(
-            spat_size=(x.stop - x.start, y.stop - y.start, nz),
-            spat_zero=(x0 + dx * x.start, y0 + dy * y.start, z0),
+            points_z=arrays['points_z'], depths=arrays['depths'],
+            planes=drawn)
+        self.rest = None if not rest.lengths.any() else grid | dict(
+            spat_size=(
+                x.stop - x.start, y.stop - y.start, grid['spat_size'][2]),
+            spat_zero=(
+                x0 + dx * x.start, y0 + dy * y.start, grid['spat_zero'][2]),
             slab_zero=0, points_z=arrays['rest_points_z'],
-            depths=arrays['rest_depths'])
+            depths=arrays['rest_depths'], planes=rest)
 
     def of(self, name: str, data: DeviceArray) -> DeviceArray:
         """
@@ -439,7 +449,7 @@ def _placed(grid: NativeGrid, peaks: Sequence[Peak]) -> list[_Placed]:
     if not narrow:
         return []
     nx, ny, _ = grid['spat_size']
-    dz, z0 = grid['spat_step'][2], grid['spat_zero'][2]
+    deep = grid['spat_step'][2] != 0
     xs, ys = grid_pixels(
         np.array([peak.x for peak in narrow]),
         np.array([peak.y for peak in narrow]), grid)
@@ -449,7 +459,8 @@ def _placed(grid: NativeGrid, peaks: Sequence[Peak]) -> list[_Placed]:
         if not (-_REACH < x + 0.5 < nx + _REACH
                 and -_REACH < y + 0.5 < ny + _REACH):
             continue
-        z = (peak.depth - z0) / dz - grid['slab_zero'] if dz else 0.0
+        z = float(planes_at(peak.depth, grid)) - grid['slab_zero'] \
+            if deep else 0.0
         width = _WIDTHS[1] * peak.width / widest
         placed.append(_Placed(x, y, z, width, peak.compact))
     # (one of those that are the same, e.g. of traits of the same scale)

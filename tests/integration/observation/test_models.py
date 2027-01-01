@@ -214,7 +214,7 @@ def image_plan(driver, galaxy, size):
             View(False, ContinuumTracer()), None, None), (0,),
         opacity_cubes(
             [galaxy], [(0,)], View(False, ContinuumTracer()), np.float32)[0],
-        Depth(extent='legacy').axis(grid, 0))
+        Depth(extent='legacy').axis(grid, 0, 0))
 
 
 def evaluate_image(driver, plan, size, params):

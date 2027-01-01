@@ -20,7 +20,7 @@ from ._maps import ExtraMaps
 from .peaks import Peak, draw_peaks
 from .plan import (
     PIXEL_CENTRE, ComponentPlan, FieldsLayout, NativeGrid, PixelPoint,
-    SceneTarget)
+    SceneTarget, native_arguments)
 from .roles import Light
 from .stage import ComponentState
 from .tracers import LightSetup
@@ -220,7 +220,7 @@ class BufferedPlan(NativePlan):
                 grid: NativeGrid, outputs: dict[str, DeviceArray | None]
         ) -> None:
             evaluate(
-                self._grid_class(**grid),
+                self._grid_class(**native_arguments(grid)),
                 self._outputs_class(
                     **outputs, lines=self._lines_d, rdata_scale=rdata_scale,
                     image_scale=image_scale))

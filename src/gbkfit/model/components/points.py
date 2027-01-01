@@ -15,7 +15,8 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import ParamScalarDesc, ParamValues
 from ..geometries import Turn, geometry_pdesc
 from ..linearity import Additive, Orbits
-from ._host import grid_pixels, line_spectra, line_window, optical_depths
+from ._host import (
+    grid_pixels, line_spectra, line_window, optical_depths, planes_at)
 from ._maps import host_maps
 from .base import Component, ComponentPart, FrameParams, dump_name
 from .lines import Band, Line
@@ -239,7 +240,7 @@ class PointPlan(ComponentPlan):
             grid['spat_step'][0] * grid['spat_step'][1])
         velocity, dispersion = (params['vsys'], abs(params['disp'])) \
             if self._spectral else (0.0, 0.0)
-        position = (depth - grid['spat_zero'][2]) / grid['spat_step'][2]
+        position = planes_at(depth, grid)
         maps = host_maps(grid, {}, out_extra, self._spectral)
         for x, y, weight in _pixels(params, grid):
             layer[:, y, x] = (

@@ -30,7 +30,7 @@ from ._transfer import (
     LineResolution, MAX_SUBCHANNELS, TransferMember, TransferPlan,
     check_emitters, warn_resolution)
 from .components import DataUnit
-from .components.base import Bounded, ExtentCut, FrameParams
+from .components.base import Bounded, ExtentCut, Fading, FrameParams
 from .components.plan import (
     PIXEL_CENTRES, DepthAxis, PixelPoint, SceneTarget, pixel_points)
 from .components.stage import ComponentState
@@ -372,6 +372,17 @@ class Scene:
         return tuple(
             max((component.bounding_radius() for component in components
                  if isinstance(component, Bounded)), default=0.0)
+            for components in self._drawn())
+
+    def light_reaches(self) -> tuple[float, ...]:
+        """
+        Return how far the light of each galaxy is taken along the line
+        of sight (arcsec): that of the components that it draws (see
+        _drawn) that fade out (see Fading), the farthest; 0 without.
+        """
+        return tuple(
+            max((component.light_reach() for component in components
+                 if isinstance(component, Fading)), default=0.0)
             for components in self._drawn())
 
     def extent_cuts(

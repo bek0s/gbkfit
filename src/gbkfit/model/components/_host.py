@@ -8,7 +8,7 @@ spectra of their lines.
 import numpy as np
 import scipy.special
 
-from .plan import NativeGrid
+from .plan import DepthPlanes, NativeGrid
 
 
 # The half-width of the window of channels of a line, in its
@@ -42,6 +42,38 @@ def grid_pixels(
             (gy - grid['spat_zero'][1]) / grid['spat_step'][1])
 
 
+def planes_of(grid: NativeGrid) -> DepthPlanes:
+    """
+    Return the planes of the grid, those of its slab of a depth axis
+    (see NativeGrid).
+    """
+    slab = slice(grid['slab_zero'], grid['slab_zero'] + grid['spat_size'][2])
+    if 'planes' in grid:
+        return DepthPlanes(*(values[slab] for values in grid['planes']))
+    zero, step = grid['spat_zero'][2], grid['spat_step'][2]
+    return DepthPlanes(
+        zero + step * np.arange(slab.start, slab.stop),
+        np.full(grid['spat_size'][2], step))
+
+
+def planes_at(
+        depths: np.ndarray | float, grid: NativeGrid
+) -> np.ndarray:
+    """
+    Return where depths along the line of sight (arcsec, away from the
+    viewer) are along the depth axis of the grid, in planes from the
+    first of the whole axis: whole numbers at their middles (as the
+    kernels, see gmodel_depth_to_plane).
+    """
+    depths = np.asarray(depths)
+    if 'planes' not in grid:
+        return (depths - grid['spat_zero'][2]) / grid['spat_step'][2]
+    positions, lengths = grid['planes']
+    z = np.searchsorted(positions - lengths / 2, depths, side='right') - 1
+    z = np.maximum(z, 0)
+    return z + (depths - positions[z]) / lengths[z]
+
+
 def optical_depths(
         columns: np.ndarray,
         depths: np.ndarray | float,
@@ -59,11 +91,10 @@ def optical_depths(
     front of the grid, that of the whole line of sight behind it, and
     NaN at a NaN depth.
     """
-    size, step, zero = (
-        grid[key][2] for key in ('spat_size', 'spat_step', 'spat_zero'))
+    size = grid['spat_size'][2]
     # The position from the near side of the grid (in voxels), and its
     # voxel
-    p = np.clip((np.asarray(depths) - zero) / step + 0.5, 0, size)
+    p = np.clip(planes_at(depths, grid) + 0.5, 0, size)
     z = np.minimum(np.nan_to_num(p).astype(int), size - 1)
     far = columns[(slice(None), z, *pixels)]
     front = np.where(

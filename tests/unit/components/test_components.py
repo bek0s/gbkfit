@@ -314,7 +314,7 @@ def test_thick_disk_with_several_velocity_traits(name):
             View(True, LinesTracer()), None, None), (0,),
         opacity_cubes(
             [galaxy], [(0,)], View(True, LinesTracer()), np.float32)[0],
-        Depth(extent='legacy').axis(spatial, 0))
+        Depth(extent='legacy').axis(spatial, 0, 0))
     plan.evaluate(params, {}, dict(scube=scube), PIXEL_CENTRES, None)
     assert scube.sum() > 0
 

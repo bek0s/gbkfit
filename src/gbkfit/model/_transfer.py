@@ -118,8 +118,9 @@ class TransferPlan:
     One galaxy is evaluated on its own depth axis. Several (that can
     pass through each other, e.g. a merger) are evaluated together, each
     at its position along the line of sight (see evaluate), on one depth
-    axis as long as theirs together, so that the opacity of each dims
-    the light of the others voxel by voxel. The stretch between the
+    axis as long as the voxels of theirs together (without their ends,
+    see DepthAxis), so that the opacity of each dims the light of the
+    others voxel by voxel. The stretch between the
     depth axes of galaxies that do not overlap is left out: it is empty,
     so the march gives the same light without it. It is left out in
     whole voxels, and the voxels keep the depths they have on the axis
@@ -154,10 +155,11 @@ class TransferPlan:
         driver, dtype = target.driver, target.dtype
         data_unit = target.data_unit
         # The depth axis: that of the galaxy, or of several, as long as
-        # theirs together and a margin of 2 voxels each (see _placement)
+        # the voxels of theirs together and a margin of 2 each (see
+        # _placement)
         depth = members[0].depth
         if len(members) > 1:
-            depth = depth._replace(size=sum(
+            depth = depth._replace(ends=(), size=sum(
                 member.depth.size + 2 for member in members))
         self._members = tuple(members)
         self._depth = depth

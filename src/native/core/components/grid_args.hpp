@@ -50,10 +50,12 @@ struct GridArgs
     // (optional, for any of the three), if they are not as far apart
     // everywhere: their positions, in the place of those of spat_zero and
     // spat_step. The depths of such planes are spat_depths, each around
-    // its position, one after the other in the direction of spat_step; the
-    // grid is then the whole depth axis, not a slab of it.
+    // its position, one after the other in the direction of spat_step. Both
+    // are those of the whole depth axis, of depth_size planes, of which the
+    // grid can be a slab.
     const T* spat_points[3] = {nullptr, nullptr, nullptr};
     const T* spat_depths = nullptr;
+    int depth_size = 0;
     int spec_size = 0;
     T spec_step = 0;
     T spec_zero = 0;

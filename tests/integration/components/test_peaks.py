@@ -201,7 +201,7 @@ def test_the_light_does_not_jump_as_a_peak_moves(driver):
         assert changes.max() < 3 * np.median(changes) + 1e-6
 
 
-def spectra(driver, components, properties, **options):
+def spectra(driver, components, properties, extent='galaxy', **options):
     """
     The spectral cube of components on pixels of 1 arcsec, and its extra
     outputs.
@@ -211,7 +211,7 @@ def spectra(driver, components, properties, **options):
         observation=dict(
             type='pixel_spectra', size=[12, 12], step=[1, 1],
             spectral=dict(size=30, step=40, convention='radio')) | options,
-        depth=dict(step=0.5),
+        depth=dict(step=0.5, extent=extent),
         galaxy=dict(components=components))], properties)
     return np.asarray(data['spectra'].data, float), extra
 
@@ -263,9 +263,10 @@ def test_the_spectra_of_a_pixel_are_those_of_finer_pixels(
     [GAS_BULGE, DUST], [GAS_DISK, DUST]], ids=['bulge', 'disk'])
 def test_the_extra_outputs_have_the_light_of_the_model(
         driver, force_evaluation, components):
+    # (on the voxels alone, which are all that the extra outputs show)
     force_evaluation('depth')
     model, extra = spectra(
-        driver, components, properties_of(components))
+        driver, components, properties_of(components), extent='diagonal')
     light = extra.get('obdata', component='gas').data
     np.testing.assert_allclose(
         light.sum(axis=0), 40 * model.sum(axis=0), rtol=1e-2,

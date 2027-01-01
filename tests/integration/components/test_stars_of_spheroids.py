@@ -249,7 +249,8 @@ def test_an_image_takes_no_motion_of_a_spheroid(driver):
     # tables, which only a spectral cube needs. The Gaussian of stars
     # has the surface brightness 1 at its centre
     grid = native_grid(
-        make_grid((32, 32)), IMAGE_SPECTRAL_AXIS, DepthAxis(40, 2, -39))
+        driver, np.float64, make_grid((32, 32)), IMAGE_SPECTRAL_AXIS,
+        DepthAxis(40, 2, -39))
     plan = component_parser.load(JEANS_SPHEROID).plan(
         SceneTarget(
             driver, None, IMAGE_SPECTRAL_AXIS, np.dtype('float64'),

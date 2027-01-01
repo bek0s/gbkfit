@@ -39,7 +39,8 @@ __all__ = [
     'Bounded',
     'Component',
     'ComponentPart',
-    'ExtentCut'
+    'ExtentCut',
+    'Fading'
 ]
 
 
@@ -558,13 +559,29 @@ class ExtentCut(NamedTuple):
 
 
 @runtime_checkable
+class Fading(Protocol):
+    """
+    A component that does not end, whose light fades out beyond its last
+    node (a disk or a cone, see traits.RPTrait.tail_scale): the depth
+    axis of a grid goes on for it (see DepthAxis).
+    """
+
+    def light_reach(self) -> float:
+        """
+        Return how far from its centre the grid has to take its light
+        along the line of sight, at any inclination and any values of
+        its parameters (arcsec): to where it is below 1% of that at its
+        last node. 0 if it is thin: its light is not in the voxels.
+        """
+
+
+@runtime_checkable
 class Bounded(Protocol):
     """
     A component whose density lies within a sphere around its centre, at
     any inclination (e.g. a spheroid within its rmax, the particles
     within the farthest): the depth axis of a grid holds it. Disks and
-    cones do not end; the depth axis holds what the field sees of
-    them.
+    cones do not end (see Fading).
     """
 
     def bounding_radius(self) -> float:

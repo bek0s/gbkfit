@@ -351,6 +351,10 @@ def subring_radii(
 _TAIL_REACH = 10.0
 _TAIL_GROWTH = 1.2
 
+# The scales of the longest tail of a component that its light is taken
+# to (see light_end): it is below 1% of that at its last node there
+_LIGHT_SCALES = 5.0
+
 
 # The kind of the density polar traits, which go on beyond the last
 # node as their tails (see RPTrait.tail_scale): the kernels take the
@@ -367,6 +371,20 @@ def tail_edge(rnodes: Sequence[float]) -> float:
     nodes, half its last ring, where the ring codes end it.
     """
     return (rnodes[-1] - rnodes[-2]) / 2
+
+
+def light_end(
+        rnodes: Sequence[float], rptraits: Sequence[traits.RPTrait]
+) -> float:
+    """
+    Return the radius (arcsec) beyond which the tails of the density
+    traits of a component of the given nodes are below
+    exp(-_LIGHT_SCALES) of their values at its last node, whatever the
+    values of their parameters.
+    """
+    last, edge = float(rnodes[-1]), tail_edge(rnodes)
+    return last + _LIGHT_SCALES * max(
+        trait.longest_tail(last, edge) for trait in rptraits)
 
 
 def tail_end(subrnodes: Sequence[float]) -> float:
@@ -807,6 +825,21 @@ class Nodal(abc.ABC):
     def traits(self, kind: str) -> tuple[Trait, ...]:
         """Return its traits of one kind."""
         return self._traits.traits(kind)
+
+    def light_height(self) -> float:
+        """
+        Return the largest height of its light above the surface of its
+        rings or shells (arcsec): 0 if it is thin.
+        """
+        return max((trait.zmax() for trait in self.traits('rht')), default=0.0)
+
+    def light_reach(self) -> float:
+        """Return how far its light is taken (see Fading)."""
+        if not self.traits('rht'):
+            return 0.0
+        return float(np.hypot(
+            light_end(self._rnodes, self.traits(TAIL_KIND)),
+            self.light_height()))
 
     def opacity_lines(self) -> tuple[int, ...]:
         """

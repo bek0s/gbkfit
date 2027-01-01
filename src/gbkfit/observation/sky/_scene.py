@@ -245,14 +245,16 @@ def depth_axes(
         The axes.
     """
     spatial = grid.spatial()
-    radii = scene.bounding_radii()
+    radii, reaches = scene.bounding_radii(), scene.light_reaches()
     match scene.evaluation():
         case SceneEvaluation.PLANE:
             return ()
         case SceneEvaluation.DEPTH:
-            return (depth.axis(spatial, max(radii)),)
+            return (depth.axis(spatial, max(radii), max(reaches)),)
         case SceneEvaluation.TRANSFER:
-            return tuple(depth.axis(spatial, radius) for radius in radii)
+            return tuple(
+                depth.axis(spatial, radius, reach)
+                for radius, reach in zip(radii, reaches))
 
 
 def plan_scene(
